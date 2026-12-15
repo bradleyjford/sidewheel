@@ -1,0 +1,198 @@
+{
+  "fill-specializations": [
+    {
+      "value": {
+        "solid": "srgb:1.00000,1.00000,1.00000,1.00000"
+      }
+    },
+    {
+      "appearance": "dark",
+      "value": {
+        "solid": "srgb:0.11765,0.12157,0.14118,1.00000"
+      }
+    }
+  ],
+  "groups": [
+    {
+      "name": "Wheel",
+      "layers": [
+        {
+          "fill-specializations": [
+            {
+              "value": {
+                "solid": "srgb:0.09020,0.09412,0.10980,1.00000"
+              }
+            },
+            {
+              "appearance": "dark",
+              "value": {
+                "solid": "srgb:0.03137,0.03529,0.04314,1.00000"
+              }
+            }
+          ],
+          "glass": false,
+          "image-name": "ridges.svg",
+          "name": "Ridges"
+        },
+        {
+          "fill": {
+            "solid": "srgb:1.00000,0.41569,0.10196,1.00000"
+          },
+          "glass": true,
+          "image-name": "wheel.svg",
+          "name": "Wheel"
+        },
+        {
+          "fill-specializations": [
+            {
+              "value": {
+                "solid": "srgb:0.09020,0.09412,0.10980,1.00000"
+              }
+            },
+            {
+              "appearance": "dark",
+              "value": {
+                "solid": "srgb:0.03137,0.03529,0.04314,1.00000"
+              }
+            }
+          ],
+          "glass": false,
+          "image-name": "wheel-well.svg",
+          "name": "Well"
+        }
+      ],
+      "lighting": "individual",
+      "shadow": {
+        "kind": "neutral",
+        "opacity": 0.5
+      },
+      "specular": true,
+      "translucency": {
+        "enabled": false,
+        "value": 0.5
+      }
+    },
+    {
+      "name": "Face",
+      "layers": [
+        {
+          "fill-specializations": [
+            {
+              "value": {
+                "solid": "srgb:1.00000,1.00000,1.00000,1.00000"
+              }
+            },
+            {
+              "appearance": "dark",
+              "value": {
+                "solid": "srgb:0.03137,0.03529,0.04314,1.00000"
+              }
+            }
+          ],
+          "glass": false,
+          "image-name": "glint.svg",
+          "name": "Glint"
+        },
+        {
+          "fill-specializations": [
+            {
+              "value": {
+                "solid": "srgb:0.09020,0.09412,0.10980,1.00000"
+              }
+            },
+            {
+              "appearance": "dark",
+              "value": {
+                "solid": "srgb:1.00000,0.97255,0.92549,1.00000"
+              }
+            }
+          ],
+          "glass": true,
+          "image-name": "face.svg",
+          "name": "Eye, wink and smile"
+        }
+      ],
+      "lighting": "individual",
+      "shadow": {
+        "kind": "neutral",
+        "opacity": 0.3
+      },
+      "specular": true,
+      "translucency": {
+        "enabled": false,
+        "value": 0.5
+      }
+    },
+    {
+      "name": "Buttons",
+      "layers": [
+        {
+          "fill-specializations": [
+            {
+              "value": {
+                "solid": "srgb:0.09020,0.09412,0.10980,1.00000"
+              }
+            },
+            {
+              "appearance": "dark",
+              "value": {
+                "solid": "srgb:0.03137,0.03529,0.04314,1.00000"
+              }
+            }
+          ],
+          "glass": false,
+          "image-name": "seams.svg",
+          "name": "Seams"
+        },
+        {
+          "fill-specializations": [
+            {
+              "value": {
+                "solid": "srgb:0.90980,0.91765,0.93333,1.00000"
+              }
+            },
+            {
+              "appearance": "dark",
+              "value": {
+                "solid": "srgb:0.25882,0.27059,0.30980,1.00000"
+              }
+            }
+          ],
+          "glass": false,
+          "image-name": "right-button.svg",
+          "name": "Right button"
+        },
+        {
+          "fill-specializations": [
+            {
+              "value": {
+                "solid": "srgb:0.82353,0.83529,0.86275,1.00000"
+              }
+            },
+            {
+              "appearance": "dark",
+              "value": {
+                "solid": "srgb:0.18824,0.19608,0.22745,1.00000"
+              }
+            }
+          ],
+          "glass": false,
+          "image-name": "left-button.svg",
+          "name": "Left button"
+        }
+      ],
+      "shadow": {
+        "kind": "none",
+        "opacity": 0.5
+      },
+      "specular": false,
+      "translucency": {
+        "enabled": false,
+        "value": 0.5
+      }
+    }
+  ],
+  "supported-platforms": {
+    "squares": "shared"
+  }
+}

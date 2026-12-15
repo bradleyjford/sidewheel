@@ -1,0 +1,26 @@
+# macOS
+.DS_Store
+
+# Xcode per-user state and build output
+xcuserdata/
+*.xcuserstate
+build/
+DerivedData/
+
+# Per-developer build settings (see Local.xcconfig.example)
+Local.xcconfig
+
+# Release builds and archives
+*.app
+*.xcarchive
+*.dSYM
+*.dSYM.zip
+*.zip
+*.dmg
+
+# Swift Package Manager
+.build/
+.swiftpm/
+
+# Crash reports
+*.ips
