@@ -1,0 +1,19 @@
+// Shared build settings for LogiMouse (used by both Debug and Release).
+//
+// Per-developer settings, such as your signing team, go in Local.xcconfig,
+// which git ignores. Copy Local.xcconfig.example to Local.xcconfig to set it up.
+
+// Default: ad-hoc signing ("Sign to Run Locally"). Builds work without an
+// Apple ID, but macOS treats every rebuild as a new app and drops its
+// permissions (Accessibility, Input Monitoring).
+CODE_SIGN_STYLE = Manual
+CODE_SIGN_IDENTITY = -
+DEVELOPMENT_TEAM =
+
+PRODUCT_BUNDLE_IDENTIFIER = au.bradleyford.LogiMouse
+
+// The oldest macOS that LogiMouse runs on, and Apple silicon only
+MACOSX_DEPLOYMENT_TARGET = 14.0
+ARCHS = arm64
+
+#include? "Local.xcconfig"

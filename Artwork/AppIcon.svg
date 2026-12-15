@@ -1,0 +1,56 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#13b9f4"/>
+      <stop offset=".48" stop-color="#0878f7"/>
+      <stop offset="1" stop-color="#1029d9"/>
+    </linearGradient>
+    <linearGradient id="mouse" x1=".18" y1="0" x2=".8" y2="1">
+      <stop offset="0" stop-color="#666a7c"/>
+      <stop offset=".34" stop-color="#343746"/>
+      <stop offset="1" stop-color="#171a26"/>
+    </linearGradient>
+    <linearGradient id="shell" x1=".25" y1="0" x2=".7" y2="1">
+      <stop offset="0" stop-color="#e0e2f1"/>
+      <stop offset=".55" stop-color="#aeb2c5"/>
+      <stop offset="1" stop-color="#73788d"/>
+    </linearGradient>
+    <linearGradient id="button" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#777c91"/>
+      <stop offset="1" stop-color="#333747"/>
+    </linearGradient>
+    <linearGradient id="wheel" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#10131d"/>
+      <stop offset=".5" stop-color="#414657"/>
+      <stop offset="1" stop-color="#11141f"/>
+    </linearGradient>
+    <filter id="shadow" x="-25%" y="-25%" width="150%" height="170%">
+      <feGaussianBlur in="SourceAlpha" stdDeviation="24"/>
+      <feOffset dy="25"/>
+      <feComponentTransfer><feFuncA type="linear" slope=".45"/></feComponentTransfer>
+      <feMerge><feMergeNode/><feMergeNode in="SourceGraphic"/></feMerge>
+    </filter>
+    <clipPath id="wheelClip"><path d="M245 430 Q260 374 315 347 Q342 334 355 354 L368 386 Q375 404 357 419 L285 473 Q261 489 246 468Z"/></clipPath>
+  </defs>
+  <rect x="100" y="100" width="824" height="824" rx="185" fill="url(#bg)"/>
+  <g transform="translate(512 512) scale(0.888) translate(-512 -512)" filter="url(#shadow)">
+    <!-- Main mouse body -->
+    <path d="M112 548 C130 437 236 337 378 301 C527 262 679 305 790 389 C887 462 934 571 929 654 C925 727 866 770 768 783 L312 791 C190 793 103 709 112 548Z" fill="url(#mouse)" stroke="#111522" stroke-width="7"/>
+    <!-- Upper shell -->
+    <path d="M112 548 C130 437 236 337 378 301 C527 262 679 305 790 389 C851 435 894 489 916 548 C865 546 813 520 759 485 C661 421 563 398 454 424 C351 449 272 535 198 587 C159 614 129 607 112 588Z" fill="url(#shell)" stroke="#777d91" stroke-width="4"/>
+    <!-- Shell seam -->
+    <path d="M113 588 C188 611 271 531 354 468 C446 399 547 379 654 406" fill="none" stroke="#51576a" stroke-width="5" opacity=".8"/>
+    <path d="M113 588 C188 611 271 531 354 468 C446 399 547 379 654 406" fill="none" stroke="#eef0fa" stroke-width="2" opacity=".55"/>
+    <!-- Scroll wheel -->
+    <path d="M245 430 Q260 374 315 347 Q342 334 355 354 L368 386 Q375 404 357 419 L285 473 Q261 489 246 468Z" fill="url(#wheel)" stroke="#202433" stroke-width="7"/>
+    <g clip-path="url(#wheelClip)" stroke="#697084" stroke-width="5" opacity=".8">
+      <path d="M250 365 L286 466 M265 355 L301 455 M281 347 L317 444 M298 341 L333 431 M315 338 L348 416 M332 339 L362 401"/>
+    </g>
+    <!-- Side button recess and buttons -->
+    <path d="M390 496 Q390 478 410 467 L612 402 Q644 393 658 418 L676 451 Q686 473 662 485 L454 557 Q425 567 411 544Z" fill="#171b28" stroke="#242938" stroke-width="6"/>
+    <path d="M404 500 Q404 485 422 478 L505 449 Q525 443 534 461 L548 489 Q554 503 537 510 L452 540 Q430 548 418 532Z" fill="url(#button)" stroke="#8b90a3" stroke-width="4"/>
+    <path d="M548 451 Q545 434 564 427 L626 407 Q650 400 661 419 L674 443 Q681 459 663 467 L588 493 Q568 499 558 481Z" fill="url(#button)" stroke="#8b90a3" stroke-width="4"/>
+    <!-- Subtle lower edge highlight -->
+    <path d="M168 695 C260 769 392 765 526 760 L770 752 C846 748 899 717 922 672" fill="none" stroke="#62697e" stroke-width="5" opacity=".32"/>
+  </g>
+</svg>
