@@ -48,6 +48,12 @@ codesign -d --entitlements - /Applications/LogiMouse.app
 The output should not list `com.apple.security.get-task-allow`. That
 entitlement lets other programs attach to the app and use its permissions.
 
+## Tests
+HID++ report parsing has unit tests that run without a mouse (or a Mac):
+```bash
+swift test
+```
+
 ## Customising
 - **Which devices turn it on:** edit `deviceNames` at the top of `Devices.swift`.
   Run `hidutil list` to see what your Mac calls each device.
