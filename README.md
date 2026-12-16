@@ -3,10 +3,11 @@
   LogiMouse
 </h1>
 
-A small menu bar app that makes a Logitech mouse's back and forward buttons
-navigate on macOS. It stays dormant, with its menu bar icon hidden, until it
-sees your Logitech MX Master (over Bluetooth) or a Logitech USB receiver.
-Requires a Mac with Apple silicon and macOS 14 or later.
+A small menu bar app that remaps a Logitech mouse's extra buttons and wheels
+on macOS, and gives it its own pointer and scrolling settings. It stays
+dormant, with its menu bar icon hidden, until it sees your Logitech MX Master
+(over Bluetooth) or a Logitech USB receiver. Requires a Mac with Apple silicon
+and macOS 14 or later.
 
 ## Build and install
 You need Xcode 16 or later. Set your team ID first (see [Signing](#signing)), or
@@ -23,6 +24,8 @@ To try it out first, press ⌘R in Xcode.
 - When macOS asks, allow LogiMouse in System Settings → Privacy &
   Security → Accessibility. Until you do, the menu bar icon is a warning
   triangle, and its menu has a shortcut to that settings page.
+- If you give the gesture button an action, macOS also asks for Input
+  Monitoring (see [Gesture button](#gesture-button)).
 - To start it at login, choose **Launch at Login** from the menu bar icon.
 - **Pause** in the same menu turns the remapping off until you choose
   **Resume**.
@@ -48,15 +51,52 @@ codesign -d --entitlements - /Applications/LogiMouse.app
 The output should not list `com.apple.security.get-task-allow`. That
 entitlement lets other programs attach to the app and use its permissions.
 
+## Settings
+Choose **Settings…** (⌘,) from the menu bar icon.
+
+- **Buttons:** pick an action for the middle, back and forward buttons, each
+  direction of the thumb wheel, and the gesture button (click, or hold and
+  move up/down/left/right). Actions include swipe back/forward, Mission
+  Control, App Exposé, Show Desktop, switching Spaces, tabs, zoom, volume,
+  media and brightness keys, or any keyboard shortcut. Back and forward start
+  as swipes, and everything else as the mouse's normal behaviour.
+- **App overrides:** add an app with **+** to give it its own actions. Anything
+  left as "Same as All Apps" follows the main settings. Chrome, Firefox,
+  Edge, Brave and Arc start with back/forward passed straight through, and VS
+  Code / Sublime Text with ⌃- / ⌃⇧-.
+- **Pointer & Scrolling:** tracking speed and acceleration (once you turn on
+  custom pointer settings), scroll direction, scroll speed, smooth scrolling,
+  thumb wheel direction and how far it turns per repeated action, and swapping
+  the left and right buttons. These affect only the Logitech mouse.
+  The trackpad and other mice keep their System Settings.
+
+Settings are stored in `defaults read au.bradleyford.LogiMouse Settings`, signed
+with a key that LogiMouse keeps in your login keychain. If anything else changes
+them (`defaults write` included), LogiMouse doesn't use them: it starts from its
+defaults and tells you. Builds signed to run locally look like a new app to
+macOS after each rebuild, and so can a build signed with a different
+certificate. The first launch after such a build you made yourself can ask for
+your login keychain password; choose **Always Allow** then. If the
+prompt appears at any other time, choose **Deny**, because something else may
+have replaced the key.
+
+### Gesture button
+The gesture button needs **Input Monitoring** permission (System Settings →
+Privacy & Security). Its current status is shown under the gesture button's
+actions in Settings.
+
+- **Through the Logitech USB receiver,** you can choose actions for a click and
+  for holding the button and moving. LogiMouse takes the button over again
+  whenever the mouse reconnects to the receiver or wakes up.
+- **Over Bluetooth,** it can't be changed.
+
 ## Tests
-HID++ report parsing has unit tests that run without a mouse (or a Mac):
+The settings model, HID++ report parsing, and the decisions about buttons, the
+thumb wheel and gestures have unit tests that run without a mouse (or a Mac):
 ```bash
 swift test
 ```
 
-## Customising
+## Other customising
 - **Which devices turn it on:** edit `deviceNames` at the top of `Devices.swift`.
   Run `hidutil list` to see what your Mac calls each device.
-- **What the buttons do in each app:** edit `appRules` in `EventHandler.swift`.
-  Apps not listed get a swipe; browsers see the buttons themselves; VS Code and
-  Sublime Text get their own back/forward shortcuts.
