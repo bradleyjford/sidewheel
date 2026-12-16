@@ -1,5 +1,6 @@
-// Sidewheel — makes a Logitech mouse's back and forward buttons navigate on macOS.
-// Menu bar only (no Dock icon). Active while a matching mouse/receiver is connected.
+// Sidewheel — remaps a Logitech mouse's extra buttons and wheels on macOS,
+// and adjusts its pointer and scrolling. Menu bar only (no Dock icon).
+// Active while a matching mouse/receiver is connected.
 
 import Cocoa
 

@@ -1,0 +1,343 @@
+// The Settings window.
+
+import Carbon.HIToolbox
+import SwiftUI
+import UniformTypeIdentifiers
+
+struct SettingsView: View {
+    var body: some View {
+        TabView {
+            ButtonsTab()
+                .tabItem { Label("Buttons", systemImage: "computermouse") }
+            PointerTab()
+                .tabItem { Label("Pointer & Scrolling", systemImage: "cursorarrow.motionlines") }
+        }
+        .frame(minWidth: 720, minHeight: 560)
+    }
+}
+
+// MARK: Buttons
+
+private let allAppsTag = ""
+
+struct ButtonsTab: View {
+    @EnvironmentObject var store: SettingsStore
+    @State private var selection: String = allAppsTag
+
+    var body: some View {
+        HStack(spacing: 0) {
+            VStack(spacing: 0) {
+                List(selection: $selection) {
+                    Label("All Apps", systemImage: "square.grid.2x2").tag(allAppsTag)
+                    Section("App overrides") {
+                        ForEach(store.settings.apps) { app in
+                            HStack {
+                                Image(nsImage: icon(for: app.bundleID)).resizable().frame(width: 16, height: 16)
+                                Text(app.name)
+                            }.tag(app.bundleID)
+                        }
+                    }
+                }
+                Divider()
+                HStack(spacing: 0) {
+                    Button {
+                        addApp()
+                    } label: {
+                        Image(systemName: "plus").frame(width: 24, height: 20)
+                    }
+                    Button {
+                        removeSelected()
+                    } label: {
+                        Image(systemName: "minus").frame(width: 24, height: 20)
+                    }
+                    .disabled(selection == allAppsTag)
+                    Spacer()
+                }
+                .buttonStyle(.borderless)
+                .padding(4)
+            }
+            .frame(width: 210)
+            Divider()
+            ProfileEditor(bundleID: selection == allAppsTag ? nil : selection)
+        }
+    }
+
+    private func icon(for bundleID: String) -> NSImage {
+        if let url = NSWorkspace.shared.urlForApplication(withBundleIdentifier: bundleID) {
+            return NSWorkspace.shared.icon(forFile: url.path)
+        }
+        return NSImage(systemSymbolName: "app", accessibilityDescription: nil) ?? NSImage()
+    }
+
+    private func addApp() {
+        let panel = NSOpenPanel()
+        panel.allowedContentTypes = [.application]
+        panel.directoryURL = URL(fileURLWithPath: "/Applications")
+        panel.allowsMultipleSelection = true
+        panel.prompt = "Add"
+        guard panel.runModal() == .OK else { return }
+        for url in panel.urls {
+            guard let id = Bundle(url: url)?.bundleIdentifier else { continue }
+            if !store.settings.apps.contains(where: { $0.bundleID == id }) {
+                let name = FileManager.default.displayName(atPath: url.path).replacingOccurrences(of: ".app", with: "")
+                store.settings.apps.append(AppProfile(bundleID: id, name: name))
+            }
+            selection = id
+        }
+    }
+
+    private func removeSelected() {
+        store.settings.apps.removeAll { $0.bundleID == selection }
+        selection = allAppsTag
+    }
+}
+
+struct ProfileEditor: View {
+    @EnvironmentObject var store: SettingsStore
+    let bundleID: String?
+
+    var body: some View {
+        Form {
+            if let bundleID, let app = store.settings.apps.first(where: { $0.bundleID == bundleID }) {
+                Text("Settings for \(app.name). Anything left as “Same as All Apps” follows the All Apps settings.")
+                    .font(.callout).foregroundStyle(.secondary)
+            }
+            Section("Buttons") {
+                ForEach([Control.middle, .back, .forward]) { ActionRow(control: $0, bundleID: bundleID) }
+            }
+            Section {
+                ForEach([Control.thumbLeft, .thumbRight]) { ActionRow(control: $0, bundleID: bundleID) }
+            } header: {
+                Text("Thumb wheel")
+            } footer: {
+                Text(
+                    "Choose an action to replace horizontal scrolling in that direction. Sensitivity is under Pointer & Scrolling."
+                )
+                .font(.caption).foregroundStyle(.secondary)
+            }
+            Section {
+                ForEach([Control.gestureClick, .gestureUp, .gestureDown, .gestureLeft, .gestureRight]) {
+                    ActionRow(control: $0, bundleID: bundleID)
+                }
+            } header: {
+                Text("Gesture button")
+            } footer: {
+                Text(
+                    "Needs the Logitech USB receiver and Input Monitoring permission. Status: \(store.gestureButtonStatus)"
+                )
+                .font(.caption).foregroundStyle(.secondary)
+            }
+        }
+        .formStyle(.grouped)
+    }
+}
+
+struct ActionRow: View {
+    @EnvironmentObject var store: SettingsStore
+    let control: Control
+    let bundleID: String?
+
+    private static let inheritTag = "inherit"
+
+    private var current: ButtonAction? {
+        if let bundleID {
+            return store.settings.apps.first(where: { $0.bundleID == bundleID })?.actions[control.rawValue]
+        }
+        return store.settings.actions[control.rawValue] ?? .systemDefault
+    }
+
+    private func set(_ a: ButtonAction?) {
+        if let bundleID, let i = store.settings.apps.firstIndex(where: { $0.bundleID == bundleID }) {
+            store.settings.apps[i].actions[control.rawValue] = a
+        } else if bundleID == nil {
+            store.settings.actions[control.rawValue] = a
+        }
+    }
+
+    private var tagBinding: Binding<String> {
+        Binding(
+            get: { current?.kind.rawValue ?? Self.inheritTag },
+            set: { tag in
+                if tag == Self.inheritTag { set(nil); return }
+                guard let kind = ActionKind(rawValue: tag) else { return }
+                set(ButtonAction(kind: kind, shortcut: kind == .shortcut ? current?.shortcut : nil))
+            })
+    }
+
+    private func label(_ kind: ActionKind) -> String {
+        kind == .systemDefault ? control.defaultDescription : kind.title
+    }
+
+    // The menu stays at the trailing edge, where the other rows have theirs, and the
+    // shortcut recorder goes before it
+    var body: some View {
+        LabeledContent(control.title) {
+            HStack {
+                if current?.kind == .shortcut {
+                    ShortcutRecorder(
+                        shortcut: Binding(
+                            get: { current?.shortcut },
+                            set: { set(ButtonAction(kind: .shortcut, shortcut: $0)) }))
+                }
+                picker
+            }
+        }
+    }
+
+    private var picker: some View {
+        Picker(control.title, selection: tagBinding) {
+            if bundleID != nil {
+                let inherited = store.settings.actions[control.rawValue] ?? .systemDefault
+                Text("Same as All Apps (\(inherited.kind == .systemDefault ? control.defaultShort : inherited.title))")
+                    .tag(Self.inheritTag)
+                Divider()
+            }
+            ForEach(Array(ActionKind.groups.enumerated()), id: \.offset) { i, group in
+                if i > 0 { Divider() }
+                ForEach(group) { Text(label($0)).tag($0.rawValue) }
+            }
+        }
+        .labelsHidden()
+        .fixedSize()
+    }
+}
+
+struct ShortcutRecorder: View {
+    @Binding var shortcut: KeyShortcut?
+    @State private var recording = false
+    @State private var monitor: Any?
+    /// Held while recording: macOS's own shortcuts are off
+    @State private var hotKeyMode: UnsafeMutableRawPointer?
+
+    var body: some View {
+        // Clicking again while recording keeps recording: Esc cancels
+        Button(recording ? "Type shortcut…" : (shortcut?.display ?? "Record")) {
+            if !recording { start() }
+        }
+        .frame(minWidth: 110)
+        .onDisappear { stop() }
+        // Never leave the system's shortcuts off while the user is elsewhere
+        .onReceive(NotificationCenter.default.publisher(for: NSApplication.didResignActiveNotification)) { _ in stop() }
+        .onReceive(NotificationCenter.default.publisher(for: NSWindow.didResignKeyNotification)) { _ in stop() }
+    }
+
+    private func start() {
+        recording = true
+        // Turns off system-wide shortcuts (⌘⇥, ⌘Space, Mission Control…) until stop(), so
+        // they arrive here as ordinary key presses and can be recorded. Needs the
+        // Accessibility permission the app already has; macOS ends the mode if the app quits.
+        if hotKeyMode == nil { hotKeyMode = PushSymbolicHotKeyMode(OptionBits(kHIHotKeyModeAllDisabled)) }
+        monitor = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { e in
+            if e.keyCode == 53 && e.modifierFlags.intersection(.deviceIndependentFlagsMask).isEmpty {  // Esc cancels
+                stop(); return nil
+            }
+            shortcut = KeyShortcut(
+                keyCode: e.keyCode, modifiers: cgFlags(e.modifierFlags).rawValue,
+                display: modifierSymbols(e.modifierFlags) + keyName(e))
+            stop()
+            return nil
+        }
+    }
+
+    private func stop() {
+        recording = false
+        if let mode = hotKeyMode {
+            PopSymbolicHotKeyMode(mode)
+            hotKeyMode = nil
+        }
+        if let m = monitor { NSEvent.removeMonitor(m) }
+        monitor = nil
+    }
+}
+
+private func cgFlags(_ f: NSEvent.ModifierFlags) -> CGEventFlags {
+    var r: CGEventFlags = []
+    if f.contains(.command) { r.insert(.maskCommand) }
+    if f.contains(.shift) { r.insert(.maskShift) }
+    if f.contains(.option) { r.insert(.maskAlternate) }
+    if f.contains(.control) { r.insert(.maskControl) }
+    return r
+}
+
+private func modifierSymbols(_ f: NSEvent.ModifierFlags) -> String {
+    (f.contains(.control) ? "⌃" : "") + (f.contains(.option) ? "⌥" : "") + (f.contains(.shift) ? "⇧" : "")
+        + (f.contains(.command) ? "⌘" : "")
+}
+
+private func keyName(_ e: NSEvent) -> String {
+    let special: [UInt16: String] = [
+        36: "↩", 48: "⇥", 49: "Space", 51: "⌫", 53: "⎋", 117: "⌦",
+        123: "←", 124: "→", 125: "↓", 126: "↑", 115: "Home", 119: "End", 116: "PgUp", 121: "PgDn",
+        122: "F1", 120: "F2", 99: "F3", 118: "F4", 96: "F5", 97: "F6", 98: "F7", 100: "F8",
+        101: "F9", 109: "F10", 103: "F11", 111: "F12",
+    ]
+    if let s = special[e.keyCode] { return s }
+    return (e.charactersIgnoringModifiers ?? "?").uppercased()
+}
+
+// MARK: Pointer & Scrolling
+
+struct PointerTab: View {
+    @EnvironmentObject var store: SettingsStore
+
+    var body: some View {
+        Form {
+            Section {
+                Toggle("Use custom pointer settings for this mouse", isOn: $store.settings.pointer.custom)
+                if store.settings.pointer.custom {
+                    Toggle("Pointer acceleration", isOn: $store.settings.pointer.acceleration)
+                    if store.settings.pointer.acceleration {
+                        LabeledSlider(
+                            title: "Tracking speed", value: $store.settings.pointer.speed,
+                            range: PointerSettings.speedRange,
+                            format: { String(format: "%.2f", $0) })
+                    } else {
+                        LabeledSlider(
+                            title: "Speed", value: $store.settings.pointer.linearSpeed,
+                            range: PointerSettings.linearSpeedRange,
+                            format: { String(format: "%.2f×", $0) })
+                    }
+                }
+            } header: {
+                Text("Pointer")
+            } footer: {
+                Text("Only affects the Logitech mouse. Your trackpad and other mice keep their System Settings.")
+                    .font(.caption).foregroundStyle(.secondary)
+            }
+
+            Section("Scroll wheel") {
+                Toggle("Reverse scroll direction", isOn: $store.settings.scroll.reverse)
+                LabeledSlider(
+                    title: "Scroll speed", value: $store.settings.scroll.speed, range: ScrollSettings.speedRange,
+                    format: { String(format: "%.2f×", $0) })
+                Toggle("Smooth scrolling", isOn: $store.settings.scroll.smooth)
+            }
+
+            Section("Thumb wheel") {
+                Toggle("Reverse thumb wheel direction", isOn: $store.settings.scroll.reverseThumbWheel)
+                LabeledSlider(
+                    title: "Travel per repeated action", value: $store.settings.scroll.thumbWheelStep,
+                    range: ScrollSettings.thumbWheelStepRange, format: { "\(Int($0))" })
+            }
+
+            Section("Buttons") {
+                Toggle("Swap left and right buttons", isOn: $store.settings.swapButtons)
+            }
+        }
+        .formStyle(.grouped)
+    }
+}
+
+struct LabeledSlider: View {
+    let title: String
+    @Binding var value: Double
+    let range: ClosedRange<Double>
+    let format: (Double) -> String
+
+    var body: some View {
+        HStack {
+            Slider(value: $value, in: range) { Text(title) }
+            Text(format(value)).monospacedDigit().frame(width: 50, alignment: .trailing)
+        }
+    }
+}

@@ -2,20 +2,25 @@
 
 import Cocoa
 import IOKit
+import IOKit.hid
 import ServiceManagement
+import SwiftUI
 
 @MainActor
-final class AppDelegate: NSObject, NSApplicationDelegate {
+final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
     var statusItem: NSStatusItem!
     let permissionItem = NSMenuItem(
         title: "Open Accessibility Settings…", action: #selector(openAccessibility), keyEquivalent: "")
+    let settingsItem = NSMenuItem(title: "Settings…", action: #selector(openSettings), keyEquivalent: ",")
     let toggleItem = NSMenuItem(title: "Pause", action: #selector(toggle), keyEquivalent: "p")
     let loginItem = NSMenuItem(title: "Launch at Login", action: #selector(toggleLogin), keyEquivalent: "")
     var userPaused = false
     var mouseConnected = false
     var notifyPort: IONotificationPortRef?
     var iterators: [io_iterator_t] = []
+    var settingsWindow: NSWindow?
     let engine = Engine.shared
+    let store = SettingsStore.shared
 
     func applicationDidFinishLaunching(_ note: Notification) {
         statusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
@@ -25,6 +30,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         permissionItem.target = self
         menu.addItem(permissionItem)
         menu.addItem(.separator())
+        settingsItem.target = self
+        menu.addItem(settingsItem)
         toggleItem.target = self
         menu.addItem(toggleItem)
         loginItem.target = self
@@ -38,13 +45,40 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let opts = ["AXTrustedCheckOptionPrompt": true] as CFDictionary
         _ = AXIsProcessTrustedWithOptions(opts)
 
+        store.onChange = { [weak self] old, new in self?.settingsChanged(old, new) }
+        NSWorkspace.shared.notificationCenter.addObserver(
+            forName: NSWorkspace.didWakeNotification,
+            object: nil, queue: .main
+        ) { [weak self] _ in
+            Task { @MainActor in
+                try? await Task.sleep(for: .seconds(2))
+                self?.deviceChanged()
+            }
+        }
+
         updateLoginItem()
         startTap()
         startWatching()
+        if let problem = store.loadProblem {
+            Task { self.showSettingsProblem(problem.title, problem.detail) }
+        }
+    }
+
+    func showSettingsProblem(_ title: String, _ detail: String) {
+        if debugLogging { logger.info("settings: \(title, privacy: .public)") }
+        let alert = NSAlert()
+        alert.messageText = title
+        alert.informativeText = detail
+        NSApp.activate()
+        alert.window.orderFrontRegardless()
+        alert.runModal()
     }
 
     func applicationWillTerminate(_ notification: Notification) {
         engine.shutdown()
+        var p = store.settings.pointer
+        p.custom = false
+        PointerControl.shared.apply(p)  // hand the pointer back to System Settings
     }
 
     // MARK: Event tap
@@ -116,13 +150,57 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         mouseConnected = found
         if debugLogging { logger.info("rescan: mouseConnected=\(found)") }
         applyState()
+        deviceChanged()
+    }
+
+    /// Re-applies everything that a reconnect resets
+    func deviceChanged() {
+        engine.setMouseIDs(PointerControl.shared.mouseRegistryIDs())
+        if mouseConnected { PointerControl.shared.apply(store.settings.pointer) }
+        engine.refreshGestureButton()
+    }
+
+    func settingsChanged(_ old: Settings, _ new: Settings) {
+        if old.pointer != new.pointer { PointerControl.shared.apply(new.pointer) }
+        engine.settingsChanged(old, new)
     }
 
     // MARK: Actions
 
+    @objc func openSettings() {
+        if settingsWindow == nil {
+            let w = NSWindow(
+                contentViewController: NSHostingController(rootView: SettingsView().environmentObject(store)))
+            w.title = "Sidewheel Settings"
+            w.styleMask = [.titled, .closable, .miniaturizable, .resizable]
+            w.isReleasedWhenClosed = false
+            w.setContentSize(NSSize(width: 760, height: 600))
+            w.center()
+            w.delegate = self
+            settingsWindow = w
+        }
+        if let w = settingsWindow { bringToFront(w) }
+    }
+
+    /// Menu bar apps don't become active when their status item menu is used, so on
+    /// recent macOS their windows open behind the frontmost app. Act like a regular
+    /// app (with a Dock icon) while a window is open, and force the window forward.
+    func bringToFront(_ window: NSWindow) {
+        NSApp.setActivationPolicy(.regular)
+        NSApp.activate()
+        window.makeKeyAndOrderFront(nil)
+        window.orderFrontRegardless()
+    }
+
+    func windowWillClose(_ notification: Notification) {
+        guard (notification.object as? NSWindow) === settingsWindow else { return }
+        NSApp.setActivationPolicy(.accessory)  // back to menu bar only
+    }
+
     @objc func toggle() {
         userPaused.toggle()
         applyState()
+        engine.refreshGestureButton()  // a paused app hands the gesture button back to the mouse
     }
 
     @objc func openAccessibility() {

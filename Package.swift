@@ -1,6 +1,6 @@
 // swift-tools-version:6.0
-// Unit tests for the parts of Sidewheel that don't need a Mac: HID++ report parsing.
-// The app itself is built with Sidewheel.xcodeproj.
+// Unit tests for the parts of Sidewheel that don't need a Mac: the settings model, HID++
+// report parsing, and the decisions about buttons, thumb wheel and gestures. The app itself is built with Sidewheel.xcodeproj.
 // Run with:  swift test
 
 import PackageDescription
@@ -11,7 +11,7 @@ let package = Package(
         .target(
             name: "Sidewheel",
             path: "Sidewheel",
-            sources: ["HIDPPReport.swift"]
+            sources: ["Settings.swift", "HIDPPReport.swift", "MouseLogic.swift"]
         ),
         .testTarget(
             name: "SidewheelTests",
