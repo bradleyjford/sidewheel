@@ -88,7 +88,18 @@ actions in Settings.
 - **Through the Logitech USB receiver,** you can choose actions for a click and
   for holding the button and moving. Sidewheel takes the button over again
   whenever the mouse reconnects to the receiver or wakes up.
-- **Over Bluetooth,** it can't be changed.
+- **Over Bluetooth,** Sidewheel takes the button over in the same way, which
+  gives the click and holding and moving. macOS blocks this while another app
+  has secure keyboard entry on: while you type in a password field, and while
+  Terminal or iTerm2 is in front with Secure Keyboard Entry checked in its app
+  menu. The menu bar icon shows a lock then, and the ⓘ next to "Gesture button"
+  in Settings lists the apps that recently had it on.
+- **If macOS refuses to let Sidewheel take the button over Bluetooth,** only
+  the click can be changed. On its own the mouse types ⌘⇥ when you click it,
+  which switches apps. Once you choose an action for the
+  click, Sidewheel has macOS ignore those keys from the mouse and runs your
+  action instead. Keyboards aren't affected. For about a second after the mouse
+  connects, a click can still switch apps.
 
 ## Tests
 The settings model, HID++ report parsing, and the decisions about buttons, the

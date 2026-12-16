@@ -21,6 +21,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
     var settingsWindow: NSWindow?
     let engine = Engine.shared
     let store = SettingsStore.shared
+    let secureInput = SecureInputMonitor.shared
 
     func applicationDidFinishLaunching(_ note: Notification) {
         statusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
@@ -46,6 +47,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         _ = AXIsProcessTrustedWithOptions(opts)
 
         store.onChange = { [weak self] old, new in self?.settingsChanged(old, new) }
+        secureInput.onChange = { [weak self] in self?.updateUI() }
+        secureInput.start()
         NSWorkspace.shared.notificationCenter.addObserver(
             forName: NSWorkspace.didWakeNotification,
             object: nil, queue: .main
@@ -254,12 +257,20 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         permissionItem.isHidden = engine.isTapInstalled
         toggleItem.isHidden = !engine.isTapInstalled
         toggleItem.title = userPaused ? "Resume" : "Pause"
-        if let img = icon {
+        let secureHolder = secureInput.current?.name
+        let image =
+            secureHolder == nil
+            ? icon
+            : icon.flatMap { lockBadged($0, accessibilityDescription: "Sidewheel, secure keyboard entry on") }
+        if let img = image {
             img.isTemplate = true
             statusItem.button?.image = img
             statusItem.button?.title = ""
         } else {
             statusItem.button?.title = "🖱"
+        }
+        statusItem.button?.toolTip = secureHolder.map {
+            "\($0) has secure keyboard entry on: macOS blocks the gesture button over Bluetooth"
         }
     }
 }

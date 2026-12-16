@@ -120,10 +120,13 @@ struct ProfileEditor: View {
                     ActionRow(control: $0, bundleID: bundleID)
                 }
             } header: {
-                Text("Gesture button")
+                HStack(spacing: 4) {
+                    Text("Gesture button")
+                    SecureInputInfoButton()
+                }
             } footer: {
                 Text(
-                    "Needs the Logitech USB receiver and Input Monitoring permission. Status: \(store.gestureButtonStatus)"
+                    "Needs Input Monitoring permission. If macOS won't let Sidewheel take the button over Bluetooth, only the click can be changed (on its own, it switches apps); hold + move then needs the Logitech USB receiver. Status: \(store.gestureButtonStatus)"
                 )
                 .font(.caption).foregroundStyle(.secondary)
             }
@@ -339,5 +342,60 @@ struct LabeledSlider: View {
             Slider(value: $value, in: range) { Text(title) }
             Text(format(value)).monospacedDigit().frame(width: 50, alignment: .trailing)
         }
+    }
+}
+
+/// An info button that explains secure keyboard entry and lists the apps that recently
+/// had it on. Shows a lock instead while one has it on now.
+struct SecureInputInfoButton: View {
+    @ObservedObject private var monitor = SecureInputMonitor.shared
+    @State private var showing = false
+
+    var body: some View {
+        Button {
+            showing.toggle()
+        } label: {
+            Image(systemName: monitor.current == nil ? "info.circle" : "lock.fill")
+        }
+        .buttonStyle(.borderless)
+        .help(monitor.current.map { "\($0.name) has secure keyboard entry on" } ?? "Secure keyboard entry")
+        .popover(isPresented: $showing, arrowEdge: .bottom) { SecureInputInfo(monitor: monitor) }
+    }
+}
+
+struct SecureInputInfo: View {
+    @ObservedObject var monitor: SecureInputMonitor
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            Text("Secure keyboard entry").font(.headline)
+            Text(
+                "While an app has secure keyboard entry on, macOS blocks the gesture button over Bluetooth: Sidewheel can't take the button over, and its presses don't arrive. Apps turn it on while you type in a password field. Terminal and iTerm2 keep it on while they're in front if Secure Keyboard Entry is checked in their app menu. The Logitech USB receiver isn't affected."
+            )
+            .fixedSize(horizontal: false, vertical: true)
+            Text("The menu bar icon shows a lock while an app has it on.")
+                .foregroundStyle(.secondary)
+            Divider()
+            Text("Recent apps").font(.subheadline.bold())
+            if monitor.recent.isEmpty {
+                Text("None since Sidewheel started.").foregroundStyle(.secondary)
+            } else {
+                ForEach(monitor.recent) { entry in
+                    HStack {
+                        if let icon = entry.icon {
+                            Image(nsImage: icon).resizable().frame(width: 16, height: 16)
+                        }
+                        Text(entry.holder.name)
+                        Spacer()
+                        Text(entry.lastSeenText(current: monitor.current))
+                            .foregroundStyle(.secondary)
+                            .monospacedDigit()
+                    }
+                }
+                Button("Clear List") { monitor.clearRecent() }
+            }
+        }
+        .padding()
+        .frame(width: 360)
     }
 }

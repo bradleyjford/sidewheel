@@ -107,5 +107,9 @@ final class SettingsTests: XCTestCase {
         XCTAssertFalse(s.usesGestureMovement)
         s.actions["gestureUp"] = ButtonAction(kind: .missionControl)
         XCTAssertTrue(s.usesGestureMovement)
+        XCTAssertTrue(s.usesGestureClick)
+        s.apps = []
+        XCTAssertFalse(s.usesGestureClick)
+        XCTAssertTrue(s.usesGestureButton)
     }
 }
