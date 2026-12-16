@@ -55,6 +55,43 @@ final class PointerControl {
         Set(mouseServices().compactMap(registryID))
     }
 
+    /// The mouse's services, if it's connected over Bluetooth
+    private func bluetoothMouseServices() -> [IOHIDServiceClient] {
+        mouseServices().filter {
+            isBluetoothMouse(
+                product: IOHIDServiceClientCopyProperty($0, kIOHIDProductKey as CFString) as? String,
+                transport: IOHIDServiceClientCopyProperty($0, kIOHIDTransportKey as CFString) as? String)
+        }
+    }
+
+    /// The HID devices behind the mouse's services, if it's connected over Bluetooth.
+    /// HID++ goes to these.
+    func bluetoothMouseDevices() -> [IOHIDDevice] {
+        bluetoothMouseServices().compactMap(registryID).compactMap { hidDevice(serviceRegistryID: $0) }
+    }
+
+    /// Key mappings that make macOS drop ⌘ and ⇥, which the mouse types over Bluetooth
+    /// when its gesture button is clicked (the format `hidutil property` uses)
+    private static let gestureKeyMappings: [[String: UInt64]] = [0x7_0000_00E3, 0x7_0000_002B].map {
+        ["HIDKeyboardModifierMappingSrc": $0, "HIDKeyboardModifierMappingDst": 0x7_0000_0000]
+    }
+
+    /// Blocks or unblocks the gesture button's own ⌘⇥. Set on the mouse alone, so
+    /// keyboards aren't affected. False if there was no mouse it could be set on.
+    @discardableResult
+    func setGestureKeysBlocked(_ blocked: Bool) -> Bool {
+        let key = "UserKeyMapping" as CFString
+        var done = false
+        for s in bluetoothMouseServices() {
+            let current = IOHIDServiceClientCopyProperty(s, key) as? [[String: UInt64]] ?? []
+            let others = current.filter { !Self.gestureKeyMappings.contains($0) }  // keep any the user has set
+            if !blocked && others.count == current.count { continue }
+            let new = blocked ? others + Self.gestureKeyMappings : others
+            if IOHIDServiceClientSetProperty(s, key, new as CFArray) { done = true }
+        }
+        return done
+    }
+
     func apply(_ p: PointerSettings) {
         let services = mouseServices().compactMap { s in registryID(s).map { (id: $0, service: s) } }
         // A service that has gone away (disconnected) won't be back with the same ID

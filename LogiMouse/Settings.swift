@@ -250,6 +250,13 @@ struct Settings: Codable, Equatable {
         }
     }
 
+    /// True if any profile gives a click of the gesture button something to do
+    var usesGestureClick: Bool {
+        ([actions] + apps.map(\.actions)).contains {
+            ($0[Control.gestureClick.rawValue]?.kind ?? .systemDefault) != .systemDefault
+        }
+    }
+
     var usesGestureMovement: Bool {
         let all = [actions] + apps.map(\.actions)
         return all.contains { dict in
