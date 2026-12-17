@@ -105,16 +105,8 @@ final class Engine {
         return d
     }
 
-    /// Logitech HID devices on a vendor usage page: 0xFF00 is where receivers speak
-    /// HID++, 0xFF43 where Bluetooth devices do. Never the keyboard or plain mouse
-    /// interfaces of other devices.
     private static func vendorHIDDevices() -> [IOHIDDevice] {
-        let mgr = IOHIDManagerCreate(kCFAllocatorDefault, IOOptionBits(kIOHIDOptionsTypeNone))
-        let matching: [[String: Int]] = [0xFF00, 0xFF43].map {
-            [kIOHIDVendorIDKey: logitechVendorID, kIOHIDDeviceUsagePageKey: $0]
-        }
-        IOHIDManagerSetDeviceMatchingMultiple(mgr, matching as CFArray)
-        return Array((IOHIDManagerCopyDevices(mgr) as? Set<IOHIDDevice>) ?? [])
+        logitechVendorHIDDevices(usagePages: [0xFF00, 0xFF43])
     }
 
     /// Where to try HID++ with a Bluetooth mouse, best first: the device behind its

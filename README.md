@@ -51,6 +51,17 @@ codesign -d --entitlements - /Applications/LogiMouse.app
 The output should not list `com.apple.security.get-task-allow`. That
 entitlement lets other programs attach to the app and use its permissions.
 
+## Battery
+The menu shows the mouse's battery level. It's checked when you open the menu
+and every 5 minutes.
+
+- **Over Bluetooth,** it's read from macOS, the same value as
+  `pmset -g accps`. Just after the mouse connects, macOS can report 100% until
+  the mouse sends its real level.
+- **Through the USB receiver,** macOS doesn't report it, so LogiMouse asks the
+  mouse itself over HID++. The line is hidden if the mouse doesn't answer, for
+  example while it's asleep.
+
 ## Settings
 Choose **Settings…** (⌘,) from the menu bar icon.
 

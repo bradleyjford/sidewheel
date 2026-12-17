@@ -21,7 +21,8 @@ final class HIDPPDevice {
 
     let device: IOHIDDevice
     let product: String
-    private let swID: UInt8 = 0x0B
+    /// Tells this object's replies apart from those to anything else using the device
+    private let swID: UInt8
     /// IOKit writes input reports here for as long as the callback is registered, so
     /// it needs a stable address of its own (not a Swift array's temporary pointer).
     private static let reportBufferSize = 64
@@ -48,9 +49,10 @@ final class HIDPPDevice {
     /// A receiver's paired device (slot 1-6) connected or lost its link
     var onConnection: ((UInt8, Bool) -> Void)?
 
-    init(device: IOHIDDevice, product: String) {
+    init(device: IOHIDDevice, product: String, softwareID: UInt8 = 0x0B) {
         self.device = device
         self.product = product
+        swID = softwareID & 0x0F
     }
 
     deinit {
@@ -128,7 +130,8 @@ final class HIDPPDevice {
             report(index: index, feature: feature, function: function, params: params),
             match: { bytes in
                 guard let r = HIDPPReport(bytes: bytes), indices.contains(r.deviceIndex) else { return nil }
-                if r.isError { return r.failedFeatureIndex == feature ? .failed : nil }
+                // Error replies carry the request's function and software ID in their first parameter
+                if r.isError { return r.failedFeatureIndex == feature && r.params[0] & 0x0F == swID ? .failed : nil }
                 guard r.softwareID == swID, r.featureIndex == feature, r.function == function else { return nil }
                 return .ok(r.params)
             }, done: done)
@@ -300,6 +303,63 @@ final class HIDPPDevice {
                     ReceiverHIDPP.setRegister, register: ReceiverHIDPP.notificationsRegister,
                     value: ReceiverHIDPP.bytes(flags)))
             originalNotificationFlags = nil
+        }
+    }
+
+    // MARK: Battery
+
+    /// The battery level of the mouse behind a Logitech receiver, in percent, which
+    /// macOS doesn't report. Asks each paired device in turn. Opens the receiver
+    /// separately, with its own software ID, so the gesture button's requests on the
+    /// same receiver aren't disturbed. nil if no mouse answers (asleep, say).
+    static func receiverMouseBattery(done: @escaping (Int?) -> Void) {
+        let devices = logitechVendorHIDDevices(usagePages: [0xFF00]).compactMap { dev -> HIDPPDevice? in
+            let maxOut = IOHIDDeviceGetProperty(dev, kIOHIDMaxOutputReportSizeKey as CFString) as? Int ?? 0
+            guard maxOut >= HIDPPReport.longLength else { return nil }
+            let product = IOHIDDeviceGetProperty(dev, kIOHIDProductKey as CFString) as? String ?? "?"
+            let d = HIDPPDevice(device: dev, product: product, softwareID: 0x0C)
+            return d.open() ? d : nil
+        }
+        var candidates = devices.flatMap { d in (1...6).map { (d, UInt8($0)) } }
+        func finish(_ pct: Int?) {
+            devices.forEach { $0.close() }
+            done(pct)
+        }
+        func next() {
+            guard !candidates.isEmpty else { finish(nil); return }
+            let (d, slot) = candidates.removeFirst()
+            d.mouseBattery(at: slot) { pct in
+                if let pct { finish(pct) } else { next() }
+            }
+        }
+        next()
+    }
+
+    /// The feature index of a HID++ 2.0 feature on the device at an index (nil if it hasn't got it)
+    private func featureIndex(_ feature: UInt16, at index: UInt8, done: @escaping (UInt8?) -> Void) {
+        request(index: index, feature: 0, function: 0, params: [UInt8(feature >> 8), UInt8(feature & 0xFF)]) { p in
+            done(p.flatMap { $0[0] != 0 ? $0[0] : nil })
+        }
+    }
+
+    /// The battery level of the device at an index, if it's a mouse
+    private func mouseBattery(at index: UInt8, done: @escaping (Int?) -> Void) {
+        featureIndex(HIDPPBattery.deviceNameType, at: index) { [weak self] f in
+            guard let self, let f else { done(nil); return }
+            self.request(index: index, feature: f, function: 2) { [weak self] p in
+                guard let self, let p, HIDPPBattery.isPointingDevice(type: p[0]) else { done(nil); return }
+                self.featureIndex(HIDPPBattery.unifiedBattery, at: index) { [weak self] f in
+                    guard let self else { done(nil); return }
+                    if let f {
+                        self.request(index: index, feature: f, function: 1) { done($0.flatMap(HIDPPBattery.percent)) }
+                        return
+                    }
+                    self.featureIndex(HIDPPBattery.batteryStatus, at: index) { [weak self] f in
+                        guard let self, let f else { done(nil); return }
+                        self.request(index: index, feature: f, function: 0) { done($0.flatMap(HIDPPBattery.percent)) }
+                    }
+                }
+            }
         }
     }
 }

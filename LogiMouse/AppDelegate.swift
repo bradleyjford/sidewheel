@@ -7,13 +7,20 @@ import ServiceManagement
 import SwiftUI
 
 @MainActor
-final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
+final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSWindowDelegate {
     var statusItem: NSStatusItem!
+    let connectionItem = NSMenuItem(title: "", action: nil, keyEquivalent: "")
+    let connectionRow = MenuInfoRow()
+    let batteryItem = NSMenuItem(title: "", action: nil, keyEquivalent: "")
+    let batteryRow = MenuInfoRow()
+    var connection: Connection?
     let permissionItem = NSMenuItem(
         title: "Open Accessibility Settings…", action: #selector(openAccessibility), keyEquivalent: "")
     let settingsItem = NSMenuItem(title: "Settings…", action: #selector(openSettings), keyEquivalent: ",")
     let toggleItem = NSMenuItem(title: "Pause", action: #selector(toggle), keyEquivalent: "p")
     let loginItem = NSMenuItem(title: "Launch at Login", action: #selector(toggleLogin), keyEquivalent: "")
+    var batteryTimer: Timer?
+    var batteryRefreshing = false
     var userPaused = false
     var mouseConnected = false
     var notifyPort: IONotificationPortRef?
@@ -28,6 +35,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         statusItem.isVisible = false
 
         let menu = NSMenu()
+        connectionItem.view = connectionRow
+        connectionItem.isEnabled = false
+        connectionItem.isHidden = true
+        menu.addItem(connectionItem)
+        batteryItem.view = batteryRow
+        batteryItem.isEnabled = false
+        batteryItem.isHidden = true
+        menu.addItem(batteryItem)
         permissionItem.target = self
         menu.addItem(permissionItem)
         menu.addItem(.separator())
@@ -39,6 +54,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         menu.addItem(loginItem)
         menu.addItem(.separator())
         menu.addItem(withTitle: "Quit LogiMouse", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
+        menu.delegate = self
         statusItem.menu = menu
 
         // Ask for Accessibility permission once (shows the system prompt)
@@ -135,15 +151,21 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
 
     func rescan() {
         var found = false
+        var bluetooth: Connection?, receiver: Connection?
         var it: io_iterator_t = 0
         if IOServiceGetMatchingServices(kIOMainPortDefault, logitechHIDMatching(), &it) == KERN_SUCCESS {
             var s = IOIteratorNext(it)
             while s != 0 {
-                if let name = IORegistryEntryCreateCFProperty(s, "Product" as CFString, kCFAllocatorDefault, 0)?
-                    .takeRetainedValue() as? String,
-                    deviceNames.contains(where: { name.contains($0) })
-                {
+                func prop(_ k: String) -> Any? {
+                    IORegistryEntryCreateCFProperty(s, k as CFString, kCFAllocatorDefault, 0)?.takeRetainedValue()
+                }
+                if let name = prop("Product") as? String, deviceNames.contains(where: { name.contains($0) }) {
                     found = true
+                    if name.localizedCaseInsensitiveContains("receiver") {
+                        receiver = .receiver(name: receiverName(productID: prop("ProductID") as? Int ?? 0))
+                    } else if (prop("Transport") as? String ?? "").contains("Bluetooth") {
+                        bluetooth = .bluetooth(name: name)
+                    }
                 }
                 IOObjectRelease(s)
                 s = IOIteratorNext(it)
@@ -151,9 +173,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
             IOObjectRelease(it)
         }
         mouseConnected = found
+        // If the mouse is on Bluetooth, a receiver that's also plugged in is for something else
+        connection = bluetooth ?? receiver
+        updateConnectionItem()
         if debugLogging { logger.info("rescan: mouseConnected=\(found)") }
         applyState()
         deviceChanged()
+        updateBatteryTimer()
     }
 
     /// Re-applies everything that a reconnect resets
@@ -166,6 +192,68 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
     func settingsChanged(_ old: Settings, _ new: Settings) {
         if old.pointer != new.pointer { PointerControl.shared.apply(new.pointer) }
         engine.settingsChanged(old, new)
+    }
+
+    func updateConnectionItem() {
+        connectionItem.isHidden = (connection == nil)
+        connectionItem.title = connection?.title ?? ""
+        connectionRow.set(title: connectionItem.title, image: connection?.image)
+    }
+
+    // MARK: Battery
+
+    func menuWillOpen(_ menu: NSMenu) {
+        refreshBattery()
+    }
+
+    // Check every 5 minutes while the mouse is connected, so the value is fresh when the menu opens
+    func updateBatteryTimer() {
+        if mouseConnected {
+            if batteryTimer == nil {
+                // On the main run loop, so the block runs on the main thread
+                let t = Timer(timeInterval: 300, repeats: true) { [weak self] _ in
+                    MainActor.assumeIsolated { self?.refreshBattery() }
+                }
+                RunLoop.main.add(t, forMode: .common)
+                batteryTimer = t
+                refreshBattery()
+            }
+        } else {
+            batteryTimer?.invalidate()
+            batteryTimer = nil
+            batteryItem.isHidden = true
+        }
+    }
+
+    func refreshBattery() {
+        guard mouseConnected, !batteryRefreshing else { return }
+        batteryRefreshing = true
+        DispatchQueue.global(qos: .utility).async { [weak self] in
+            let pct = readBatteryPercent()
+            // .common so the menu updates even while it's open
+            RunLoop.main.perform(inModes: [.common]) {
+                MainActor.assumeIsolated {
+                    if let pct {
+                        self?.showBattery(pct)
+                    } else {
+                        // macOS has nothing for a mouse on the USB receiver: ask the mouse
+                        HIDPPDevice.receiverMouseBattery { self?.showBattery($0) }
+                    }
+                }
+            }
+        }
+    }
+
+    private func showBattery(_ pct: Int?) {
+        batteryRefreshing = false
+        if debugLogging { logger.info("battery: \(pct.map { "\($0)%" } ?? "unavailable", privacy: .public)") }
+        if let pct, mouseConnected {
+            batteryItem.title = "Battery: \(pct)%"
+            batteryRow.set(title: batteryItem.title, image: batteryIcon(pct))
+            batteryItem.isHidden = false
+        } else {
+            batteryItem.isHidden = true
+        }
     }
 
     // MARK: Actions
