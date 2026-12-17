@@ -57,6 +57,22 @@ final class HIDPPReportTests: XCTestCase {
         XCTAssertEqual(r.rawXY.dy, 5)
     }
 
+    // MARK: Battery
+
+    func testBatteryPercent() {
+        XCTAssertEqual(HIDPPBattery.percent([55, 0x08, 0, 0]), 55)
+        XCTAssertEqual(HIDPPBattery.percent([100]), 100)
+        XCTAssertNil(HIDPPBattery.percent([0, 0, 0]))  // unknown
+        XCTAssertNil(HIDPPBattery.percent([180]))
+        XCTAssertNil(HIDPPBattery.percent([]))
+    }
+
+    func testPointingDeviceTypes() {
+        XCTAssertTrue(HIDPPBattery.isPointingDevice(type: 3))  // mouse
+        XCTAssertTrue(HIDPPBattery.isPointingDevice(type: 5))  // trackball
+        XCTAssertFalse(HIDPPBattery.isPointingDevice(type: 0))  // keyboard
+    }
+
     // MARK: Receiver (HID++ 1.0)
 
     func testReceiverRegisterRequest() {

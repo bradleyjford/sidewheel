@@ -68,6 +68,24 @@ struct HIDPPReport: Equatable {
     }
 }
 
+/// Reading a mouse's battery level with HID++ 2.0
+enum HIDPPBattery {
+    static let deviceNameType: UInt16 = 0x0005  // DEVICE_NAME_TYPE: function 2 gets the type
+    static let unifiedBattery: UInt16 = 0x1004  // UNIFIED_BATTERY: function 1 gets the status
+    static let batteryStatus: UInt16 = 0x1000  // BATTERY_STATUS (older mice): function 0
+
+    /// DEVICE_NAME_TYPE's types for a mouse, trackpad or trackball (not a keyboard
+    /// on the same receiver)
+    static func isPointingDevice(type: UInt8) -> Bool { (3...5).contains(type) }
+
+    /// Both battery features start their reply with the level in percent. 0 means the
+    /// device doesn't know.
+    static func percent(_ params: [UInt8]) -> Int? {
+        guard let p = params.first, (1...100).contains(p) else { return nil }
+        return Int(p)
+    }
+}
+
 /// HID++ 1.0, which Logitech receivers speak at device index 0xFF in short reports:
 /// their registers, and the notification sent when a paired device connects.
 enum ReceiverHIDPP {
