@@ -20,7 +20,7 @@ replace the old copy. Your settings are kept.
 
 ## First run
 - Give Sidewheel permission to control your Mac. Until you do, the menu bar icon
-  is a warning triangle.
+  is a warning triangle, and its menu has a shortcut to the right settings page.
   - **macOS 27.3 or later:** macOS doesn't ask, so you have to add Sidewheel
     yourself (see [Permission on macOS 27.3](#permission-on-macos-273)).
   - **macOS 27.0 to 27.2:** allow it in System Settings → Privacy & Security →

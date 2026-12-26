@@ -11,7 +11,7 @@ let package = Package(
         .target(
             name: "Sidewheel",
             path: "Sidewheel",
-            sources: ["Settings.swift", "HIDPPReport.swift", "MouseLogic.swift"]
+            sources: ["ControlPermission.swift", "HIDPPReport.swift", "MouseLogic.swift", "Settings.swift"]
         ),
         .testTarget(
             name: "SidewheelTests",

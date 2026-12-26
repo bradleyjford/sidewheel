@@ -27,7 +27,7 @@ log stream --predicate 'subsystem == "au.bradleyford.Sidewheel"' --level info
 
 - `Sidewheel.xcodeproj` builds the app. Its `Sidewheel` folder is synchronised, so every file in it is built; adding one needs no change to `project.pbxproj`. This needs Xcode 26 or later, for the icon.
 - `Sidewheel/AppIcon.icon` is the app icon, a layered Icon Composer document that macOS renders as Liquid Glass; Xcode also makes the flat icon for macOS 14 and 15 from it. `docs/icon.png` is a picture of it for the README.
-- `Package.swift` exists only for the tests. It compiles just `Settings.swift`, `HIDPPReport.swift` and `MouseLogic.swift`, which must therefore stay free of AppKit and IOKit (`Settings.swift` has a small `CGEventFlags` stand-in for Linux). To make logic testable, put it in one of these or add its file to `sources`.
+- `Package.swift` exists only for the tests. It compiles just `ControlPermission.swift`, `HIDPPReport.swift`, `MouseLogic.swift` and `Settings.swift`, which must therefore stay free of AppKit and IOKit (`Settings.swift` has a small `CGEventFlags` stand-in for Linux). To make logic testable, put it in one of these or add its file to `sources`.
 
 ## Architecture
 
@@ -49,4 +49,4 @@ log stream --predicate 'subsystem == "au.bradleyford.Sidewheel"' --level info
 
 `Config.xcconfig` defaults to ad-hoc signing, and the git-ignored `Local.xcconfig` (copy `Local.xcconfig.example`) sets a developer certificate. Ad-hoc builds lose their macOS permissions on every rebuild. The target's Release configuration sets `CODE_SIGN_INJECT_BASE_ENTITLEMENTS = NO` so that installed builds don't get `get-task-allow`, which would let other processes attach and use the app's permissions. Keep it that way; `scripts/build.sh` refuses to install a build that has it. That script archives with automatic signing and exports for Developer ID, so it needs `DEVELOPMENT_TEAM` in `Local.xcconfig`.
 
-If buttons do nothing although the mouse is detected, check Accessibility permission first: without it, `CGEvent.tapCreate` fails (logged as "tapCreate failed").
+If buttons do nothing although the mouse is detected, check Accessibility permission first (macOS 27 renamed it: see `ControlPermission.swift`; from 27.3 it must be granted with Override System Protections, not Choose Apps): without it, `CGEvent.tapCreate` fails (logged as "tapCreate failed").

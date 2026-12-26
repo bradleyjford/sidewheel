@@ -28,7 +28,7 @@ final class Engine {
 
     var isTapInstalled: Bool { events.isTapInstalled }
 
-    /// Creates the event tap. False until Sidewheel has Accessibility permission.
+    /// Creates the event tap. False until Sidewheel has permission (see ControlPermission).
     func startTap() -> Bool {
         events.installTap()
     }

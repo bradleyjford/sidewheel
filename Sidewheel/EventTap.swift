@@ -33,7 +33,7 @@ final class EventTap: @unchecked Sendable {
     }
 
     /// Creates (or re-creates) the tap for these event types. False if macOS refuses,
-    /// which means Sidewheel doesn't have Accessibility permission.
+    /// which means Sidewheel doesn't have permission (see ControlPermission).
     func install(_ types: [CGEventType]) -> Bool {
         uninstall()
         let mask = types.reduce(CGEventMask(0)) { $0 | (1 << $1.rawValue) }

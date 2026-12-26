@@ -15,7 +15,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSWind
     let batteryRow = MenuInfoRow()
     var connection: Connection?
     let permissionItem = NSMenuItem(
-        title: "Open Accessibility Settings…", action: #selector(openAccessibility), keyEquivalent: "")
+        title: "Open \(ControlPermission.current.name) Settings…", action: #selector(openPermissionSettings),
+        keyEquivalent: "")
     let settingsItem = NSMenuItem(title: "Settings…", action: #selector(openSettings), keyEquivalent: ",")
     let toggleItem = NSMenuItem(title: "Pause", action: #selector(toggle), keyEquivalent: "p")
     let loginItem = NSMenuItem(title: "Launch at Login", action: #selector(toggleLogin), keyEquivalent: "")
@@ -44,6 +45,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSWind
         batteryItem.isHidden = true
         menu.addItem(batteryItem)
         permissionItem.target = self
+        permissionItem.toolTip = ControlPermission.current.help
         menu.addItem(permissionItem)
         menu.addItem(.separator())
         settingsItem.target = self
@@ -57,7 +59,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSWind
         menu.delegate = self
         statusItem.menu = menu
 
-        // Ask for Accessibility permission once (shows the system prompt)
+        // Ask for permission once. This shows the system prompt, except on macOS 27.3 and later, which has none.
         // The value of kAXTrustedCheckOptionPrompt (a C global var, which Swift 6 won't read directly)
         let opts = ["AXTrustedCheckOptionPrompt": true] as CFDictionary
         _ = AXIsProcessTrustedWithOptions(opts)
@@ -104,7 +106,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSWind
 
     func startTap() {
         guard engine.startTap() else {
-            if debugLogging { logger.info("tapCreate failed (no Accessibility permission?), retrying") }
+            if debugLogging { logger.info("tapCreate failed (no permission?), retrying") }
             applyState()
             // Keep retrying until permission is granted
             Task { [weak self] in
@@ -294,7 +296,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSWind
         engine.refreshGestureButton()  // a paused app hands the gesture button back to the mouse
     }
 
-    @objc func openAccessibility() {
+    @objc func openPermissionSettings() {
+        // This opens the right page whatever macOS calls it (see ControlPermission)
         if let url = URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility") {
             NSWorkspace.shared.open(url)
         }
