@@ -10,15 +10,31 @@ dormant, with its menu bar icon hidden, until it sees your Logitech MX Master
 and macOS 14 or later.
 
 ## Build and install
-You need Xcode 16 or later. Set your team ID first (see [Signing](#signing)), or
-build without one, with the limits described there.
+You need Xcode 16 or later. Set your team ID first (see [Signing](#signing)). Option A also works without
+one, with the limits described there.
 
+### Option A: Xcode
 1. Open `LogiMouse.xcodeproj`.
 2. Choose Product → Archive.
 3. In the Organizer window, click Distribute App → Custom → Copy App.
 4. Move `LogiMouse.app` into `/Applications`.
 
 To try it out first, press ⌘R in Xcode.
+
+### Option B: Terminal
+```bash
+cd logimouse
+./scripts/build.sh --open
+```
+This makes a Release build signed with your Developer ID, has Apple notarise
+it, checks its signature, quits LogiMouse if it's running, replaces the copy in
+`/Applications`, and opens it. It also makes `build/release/LogiMouse.dmg` for
+other Macs. It needs a paid Apple Developer membership and
+some one-time setup, which `./scripts/build.sh --help` lists. Add
+`--no-notarize` to skip notarising for a copy that stays on this Mac.
+Without a membership, use Option A.
+
+To make a new version, see [Releasing](#releasing).
 
 ## First run
 - When macOS asks, allow LogiMouse in System Settings → Privacy &
@@ -35,7 +51,12 @@ To keep macOS permissions across rebuilds, sign with your own certificate:
 1. Copy `Local.xcconfig.example` to `Local.xcconfig`. Git ignores it, so your
    settings stay on your Mac.
 2. Set `DEVELOPMENT_TEAM` to your team ID. The example file says where to find
-   it. A free Apple ID (Personal Team) works.
+   it. A free Apple ID (Personal Team) works for Option A.
+
+Xcode then signs with your Apple Development certificate, and
+`scripts/build.sh` with your Developer ID certificate. macOS can treat
+the two as different apps and ask for permissions again when you switch, so keep
+to one for your installed copy.
 
 Without `Local.xcconfig`, builds are signed to run locally. They work, but
 macOS treats every rebuild as a new app, so you have to allow its permissions
@@ -118,6 +139,24 @@ thumb wheel and gestures have unit tests that run without a mouse (or a Mac):
 ```bash
 swift test
 ```
+
+## Releasing
+On an up-to-date `main` with nothing uncommitted, run:
+```bash
+./scripts/publish.sh
+```
+It asks for the new version (patch, minor or major), raises the build number,
+and builds, notarises and installs the app with `scripts/build.sh`. If the build
+fails, nothing is committed. Otherwise it opens a pull request for the new
+version, waits for its checks, and asks whether to merge it. It then tags the
+merged commit (such as `v1.1.0`) and asks whether to publish a GitHub release
+with the disk image.
+
+The archive is kept in Xcode's Organizer. Its debug symbols are needed to read
+crash reports from that version.
+
+If it stops after the build, `./scripts/publish.sh --finish` carries on from
+there. It needs the GitHub CLI (`gh`).
 
 ## Other customising
 - **Which devices turn it on:** edit `deviceNames` at the top of `Devices.swift`.
