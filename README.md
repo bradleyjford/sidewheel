@@ -9,32 +9,14 @@ dormant, with its menu bar icon hidden, until it sees your Logitech MX Master
 (over Bluetooth) or a Logitech USB receiver. Requires a Mac with Apple silicon
 and macOS 14 or later.
 
-## Build and install
-You need Xcode 26 or later. Set your team ID first (see [Signing](#signing)). Option A also works without
-one, with the limits described there.
+## Install
+1. Download the latest `Sidewheel-<version>.dmg` from
+   [Releases](https://github.com/bradleyjford/sidewheel/releases/latest).
+2. Open it and drag Sidewheel into Applications.
+3. Open Sidewheel from Applications.
 
-### Option A: Xcode
-1. Open `Sidewheel.xcodeproj`.
-2. Choose Product → Archive.
-3. In the Organizer window, click Distribute App → Custom → Copy App.
-4. Move `Sidewheel.app` into `/Applications`.
-
-To try it out first, press ⌘R in Xcode.
-
-### Option B: Terminal
-```bash
-cd sidewheel
-./scripts/build.sh --open
-```
-This makes a Release build signed with your Developer ID, has Apple notarise
-it, checks its signature, quits Sidewheel if it's running, replaces the copy in
-`/Applications`, and opens it. It also makes `build/release/Sidewheel.dmg` for
-other Macs. It needs a paid Apple Developer membership and
-some one-time setup, which `./scripts/build.sh --help` lists. Add
-`--no-notarize` to skip notarising for a copy that stays on this Mac.
-Without a membership, use Option A.
-
-To make a new version, see [Releasing](#releasing).
+To update, choose Quit from the menu bar icon, then do the same again and
+replace the old copy. Your settings are kept.
 
 ## First run
 - When macOS asks, allow Sidewheel in System Settings → Privacy &
@@ -45,32 +27,6 @@ To make a new version, see [Releasing](#releasing).
 - To start it at login, choose **Launch at Login** from the menu bar icon.
 - **Pause** in the same menu turns the remapping off until you choose
   **Resume**.
-
-## Signing
-To keep macOS permissions across rebuilds, sign with your own certificate:
-1. Copy `Local.xcconfig.example` to `Local.xcconfig`. Git ignores it, so your
-   settings stay on your Mac.
-2. Set `DEVELOPMENT_TEAM` to your team ID. The example file says where to find
-   it. A free Apple ID (Personal Team) works for Option A.
-
-Xcode then signs with your Apple Development certificate, and
-`scripts/build.sh` with your Developer ID certificate. macOS can treat
-the two as different apps and ask for permissions again when you switch, so keep
-to one for your installed copy.
-
-Without `Local.xcconfig`, builds are signed to run locally. They work, but
-macOS treats every rebuild as a new app, so you have to allow its permissions
-again after each one. Use them to try the app out. These builds may not have
-Hardened Runtime, which would let other programs load code into the app, so an
-installed copy that you give Accessibility permission should be signed with
-your own certificate.
-
-To check an installed copy, run:
-```bash
-codesign -d --entitlements - /Applications/Sidewheel.app
-```
-The output should not list `com.apple.security.get-task-allow`. That
-entitlement lets other programs attach to the app and use its permissions.
 
 ## Battery
 The menu shows the mouse's battery level. It's checked when you open the menu
@@ -102,14 +58,10 @@ Choose **Settings…** (⌘,) from the menu bar icon.
   the left and right buttons. These affect only the Logitech mouse.
   The trackpad and other mice keep their System Settings.
 
-Settings are stored in `defaults read au.bradleyford.Sidewheel Settings`, signed
-with a key that Sidewheel keeps in your login keychain. If anything else changes
-them (`defaults write` included), Sidewheel doesn't use them: it starts from its
-defaults and tells you. Builds signed to run locally look like a new app to
-macOS after each rebuild, and so can a build signed with a different
-certificate. The first launch after such a build you made yourself can ask for
-your login keychain password; choose **Always Allow** then. If the
-prompt appears at any other time, choose **Deny**, because something else may
+Sidewheel signs its settings with a key that it keeps in your login keychain. If
+anything else changes them, it doesn't use them: it starts from its defaults and
+tells you. It doesn't normally ask for your keychain password. If a prompt for
+Sidewheel's key appears unexpectedly, choose **Deny**, because something else may
 have replaced the key.
 
 ### Gesture button
@@ -132,32 +84,3 @@ actions in Settings.
   click, Sidewheel has macOS ignore those keys from the mouse and runs your
   action instead. Keyboards aren't affected. For about a second after the mouse
   connects, a click can still switch apps.
-
-## Tests
-The settings model, HID++ report parsing, and the decisions about buttons, the
-thumb wheel and gestures have unit tests that run without a mouse (or a Mac):
-```bash
-swift test
-```
-
-## Releasing
-On an up-to-date `main` with nothing uncommitted, run:
-```bash
-./scripts/publish.sh
-```
-It asks for the new version (patch, minor or major), raises the build number,
-and builds, notarises and installs the app with `scripts/build.sh`. If the build
-fails, nothing is committed. Otherwise it opens a pull request for the new
-version, waits for its checks, and asks whether to merge it. It then tags the
-merged commit (such as `v1.1.0`) and asks whether to publish a GitHub release
-with the disk image.
-
-The archive is kept in Xcode's Organizer. Its debug symbols are needed to read
-crash reports from that version.
-
-If it stops after the build, `./scripts/publish.sh --finish` carries on from
-there. It needs the GitHub CLI (`gh`).
-
-## Other customising
-- **Which devices turn it on:** edit `deviceNames` at the top of `Devices.swift`.
-  Run `hidutil list` to see what your Mac calls each device.
