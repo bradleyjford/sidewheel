@@ -9,6 +9,10 @@
 # One-time setup: see ./scripts/build.sh --help. Then install the GitHub CLI and sign in:
 #   brew install gh && gh auth login
 #
+# If origin is an SSH address, this uses the first key file that ssh has for github.com and that GitHub accepts. It uses
+# the file itself rather than an SSH agent such as 1Password's, also to sign commits and tags if git is set to sign them.
+# To use another key: GITHUB_SSH_KEY=~/.ssh/other ./scripts/publish.sh
+#
 # Usage:  ./scripts/publish.sh [--open] [--no-install]
 #         ./scripts/publish.sh --finish
 #   --open          launch the installed app afterwards (it is reopened anyway if it was running)
@@ -43,11 +47,35 @@ name_release() {
   ASSET="$OUT/Sidewheel-$VERSION.dmg"
 }
 
+# Makes git use a key file for GitHub and for signing, only while this script runs
+use_ssh_key() {
+  local key command
+  case "$(git remote get-url origin)" in git@*|ssh://*) ;; *) return 0 ;; esac
+  while read -r key <&3; do
+    key="${key/#\~/$HOME}"
+    case "$key" in *.pub) continue ;; esac
+    [ -f "$key" ] || continue
+    command="ssh -i $(printf %q "$key") -o IdentitiesOnly=yes -o IdentityAgent=none"
+    if GIT_SSH_COMMAND="$command" git ls-remote -q origin HEAD >/dev/null 2>&1; then
+      echo "==> Using the SSH key $key"
+      export GIT_SSH_COMMAND="$command"
+      export GIT_CONFIG_COUNT=3
+      export GIT_CONFIG_KEY_0=gpg.format GIT_CONFIG_VALUE_0=ssh
+      export GIT_CONFIG_KEY_1=gpg.ssh.program GIT_CONFIG_VALUE_1=ssh-keygen
+      export GIT_CONFIG_KEY_2=user.signingKey GIT_CONFIG_VALUE_2="$key"
+      return 0
+    fi
+  done 3< <(if [ -n "${GITHUB_SSH_KEY:-}" ]; then echo "$GITHUB_SSH_KEY"; else ssh -G github.com | sed -n 's/^identityfile //p'; fi)
+  [ -z "${GITHUB_SSH_KEY:-}" ] || die "GitHub didn't accept the key $GITHUB_SSH_KEY, or there is no such file"
+  echo "==> No key file works for GitHub, so git uses its usual settings"
+}
+
 [ -t 0 ] || die "this asks questions, so run it in a terminal"
 command -v gh >/dev/null || die "the GitHub CLI is missing: brew install gh && gh auth login"
 gh auth status >/dev/null 2>&1 || die "the GitHub CLI isn't signed in: gh auth login"
 [ "$(git symbolic-ref --short -q HEAD)" = main ] || die "releases are made from main"
 [ -z "$(git status --porcelain)" ] || die "there are uncommitted changes; commit or stash them first"
+use_ssh_key
 git fetch -q --tags origin || die "could not fetch from origin"
 
 # --- Steps 1 and 2: a new version, built and committed to a release branch -------------------------
@@ -63,7 +91,10 @@ BUMPED=0
 restore() {
   # The project had no other changes (checked above), so this only undoes the new version numbers.
   if [ "$BUMPED" = 1 ]; then
-    git checkout -q HEAD -- "$PBXPROJ" && echo "The version numbers were put back; nothing was committed or pushed." >&2
+    git checkout -q HEAD -- "$PBXPROJ"
+    # If the commit failed, the release branch is still empty
+    if [ "$(git symbolic-ref --short -q HEAD)" = "${BRANCH:-}" ]; then git switch -q main && git branch -q -d "$BRANCH"; fi
+    echo "The version numbers were put back; nothing was committed or pushed." >&2
   fi
 }
 trap restore EXIT
