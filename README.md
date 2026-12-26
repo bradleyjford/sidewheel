@@ -19,14 +19,39 @@ To update, choose Quit from the menu bar icon, then do the same again and
 replace the old copy. Your settings are kept.
 
 ## First run
-- When macOS asks, allow Sidewheel in System Settings → Privacy &
-  Security → Accessibility. Until you do, the menu bar icon is a warning
-  triangle, and its menu has a shortcut to that settings page.
+- Give Sidewheel permission to control your Mac. Until you do, the menu bar icon
+  is a warning triangle.
+  - **macOS 27.3 or later:** macOS doesn't ask, so you have to add Sidewheel
+    yourself (see [Permission on macOS 27.3](#permission-on-macos-273)).
+  - **macOS 27.0 to 27.2:** allow it in System Settings → Privacy & Security →
+    Device Control and Data Access.
+  - **macOS 14 to 26:** when macOS asks, allow it in System Settings → Privacy &
+    Security → Accessibility.
 - If you give the gesture button an action, macOS also asks for Input
   Monitoring (see [Gesture button](#gesture-button)).
 - To start it at login, choose **Launch at Login** from the menu bar icon.
 - **Pause** in the same menu turns the remapping off until you choose
   **Resume**.
+
+### Permission on macOS 27.3
+1. Open System Settings → Privacy & Security → **System & App Protection
+   Override**.
+2. Click **+**, and choose Sidewheel from Applications.
+3. Click **Override System Protections**, not **Choose Apps**.
+
+   <img src="docs/override-system-protections.png" width="528" alt="The macOS dialog “Choose Apps for Sidewheel.app to Control”, with the buttons Override System Protections, Cancel and Choose Apps">
+4. Read each warning and click **OK** beside it.
+5. Click **Allow System & App Protection Override**, and confirm with Touch ID or
+   your password.
+
+If you clicked **Choose Apps**, Sidewheel may look allowed but not work properly.
+Select it in the list, click **−**, and add it again.
+
+The warnings describe everything this permission makes possible, for any app that
+has it. macOS has no smaller permission that lets an app change what mouse buttons
+do everywhere. Sidewheel uses it to handle mouse buttons and scrolling, and to
+carry out the actions you choose, such as pressing a keyboard shortcut. It doesn't
+read your messages, photos or files, or connect to the internet.
 
 ## Battery
 The menu shows the mouse's battery level. It's checked when you open the menu
