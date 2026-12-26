@@ -14,6 +14,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSWind
     let batteryItem = NSMenuItem(title: "", action: nil, keyEquivalent: "")
     let batteryRow = MenuInfoRow()
     var connection: Connection?
+    let limitedPermissionItem = NSMenuItem(
+        title: "Added with Choose Apps, which isn't enough", action: nil, keyEquivalent: "")
     let permissionItem = NSMenuItem(
         title: "Open \(ControlPermission.current.name) Settings…", action: #selector(openPermissionSettings),
         keyEquivalent: "")
@@ -44,8 +46,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSWind
         batteryItem.isEnabled = false
         batteryItem.isHidden = true
         menu.addItem(batteryItem)
+        limitedPermissionItem.isEnabled = false
+        limitedPermissionItem.isHidden = true
+        menu.addItem(limitedPermissionItem)
         permissionItem.target = self
-        permissionItem.toolTip = ControlPermission.current.help
         menu.addItem(permissionItem)
         menu.addItem(.separator())
         settingsItem.target = self
@@ -105,8 +109,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSWind
     // MARK: Event tap
 
     func startTap() {
-        guard engine.startTap() else {
-            if debugLogging { logger.info("tapCreate failed (no permission?), retrying") }
+        let limited = ControlPermission.current.isLimitedToChosenApps
+        guard !limited, engine.startTap() else {
+            if debugLogging {
+                let reason = limited ? "permission is for chosen apps only" : "tapCreate failed (no permission?)"
+                logger.info("\(reason, privacy: .public), retrying")
+            }
             applyState()
             // Keep retrying until permission is granted
             Task { [weak self] in
@@ -345,7 +353,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSWind
         } else {
             icon = menuBarIcon(filled: !userPaused)
         }
+        let limited = !engine.isTapInstalled && ControlPermission.current.isLimitedToChosenApps
+        limitedPermissionItem.isHidden = !limited
         permissionItem.isHidden = engine.isTapInstalled
+        permissionItem.toolTip =
+            limited
+            ? "Select Sidewheel, click −, then add it again with Override System Protections."
+            : ControlPermission.current.help
         toggleItem.isHidden = !engine.isTapInstalled
         toggleItem.title = userPaused ? "Resume" : "Pause"
         let secureHolder = secureInput.current?.name

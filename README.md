@@ -44,8 +44,9 @@ replace the old copy. Your settings are kept.
 5. Click **Allow System & App Protection Override**, and confirm with Touch ID or
    your password.
 
-If you clicked **Choose Apps**, Sidewheel may look allowed but not work properly.
-Select it in the list, click **−**, and add it again.
+If you clicked **Choose Apps**, Sidewheel can't work properly: its icon stays a
+warning triangle and its menu says why. Select it in the list, click **−**, and
+add it again.
 
 The warnings describe everything this permission makes possible, for any app that
 has it. macOS has no smaller permission that lets an app change what mouse buttons

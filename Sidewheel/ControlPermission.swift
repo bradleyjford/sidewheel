@@ -7,18 +7,23 @@ struct ControlPermission: Equatable {
     let name: String
     /// What to do there, if macOS doesn't ask by itself
     let help: String?
+    /// Whether it can be given for chosen apps only (see isLimitedToChosenApps)
+    let canBeLimited: Bool
 
     init(_ version: OperatingSystemVersion) {
         switch (version.majorVersion, version.minorVersion) {
         case (..<27, _):
             name = "Accessibility"
             help = nil
+            canBeLimited = false
         case (27, ..<3):
             name = "Device Control and Data Access"
             help = nil
+            canBeLimited = false
         default:
             name = "System & App Protection Override"
             help = "Click +, choose Sidewheel, then click Override System Protections (not Choose Apps)."
+            canBeLimited = true
         }
     }
 
