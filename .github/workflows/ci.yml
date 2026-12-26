@@ -1,0 +1,40 @@
+name: CI
+
+# Only pushes to this repository's own branches. Pull requests show the checks of the
+# branch they come from. There is no pull_request trigger, as that also runs for forks.
+on:
+  push:
+    branches: ["**"]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    name: Formatting and unit tests
+    if: github.repository == 'bradleyjford/logimouse'   # not in forks
+    runs-on: ubuntu-latest
+    container: swift:6.4
+    steps:
+      - uses: actions/checkout@v7
+      - run: swift format lint --strict --recursive LogiMouse Tests Package.swift
+      - run: swift test
+
+  build:
+    name: Build the app
+    if: github.repository == 'bradleyjford/logimouse'   # not in forks
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v7
+      - run: >
+          xcodebuild build
+          -project LogiMouse.xcodeproj
+          -scheme LogiMouse
+          -configuration Release
+          -destination 'generic/platform=macOS'
+          -derivedDataPath build
+          CODE_SIGNING_ALLOWED=NO
