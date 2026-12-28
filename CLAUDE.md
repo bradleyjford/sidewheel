@@ -7,16 +7,16 @@ Sidewheel is a macOS 14+ menu bar app (Swift 6 language mode, AppKit with a Swif
 ## Commands
 
 ```bash
-swift test                                                  # unit tests; also run on Linux
-swift test --filter SettingsTests/testGestureUsage          # a single test
+./scripts/test.sh                                           # unit tests (swift test); also run on Linux
+./scripts/test.sh --filter SettingsTests/testGestureUsage   # a single test
 swift format -i -r Sidewheel Tests Package.swift            # format (settings in .swift-format)
 ./scripts/build.sh --open                                   # Developer ID Release build, notarise, install to /Applications, open (Mac only)
-./scripts/publish.sh                                        # new version: build.sh, pull request, tag, optional GitHub release; interactive, for the user to run
+./scripts/publish.sh                                        # new version: test.sh, build.sh, pull request, tag, optional GitHub release; interactive, for the user to run
 xcodebuild -project Sidewheel.xcodeproj -scheme Sidewheel \
   -configuration Debug -derivedDataPath build               # build the app without installing (Mac only)
 ```
 
-GitHub Actions (`.github/workflows/ci.yml`) checks the formatting, runs the tests on Linux and builds the app unsigned on macOS. It runs only on pushes to this repository's own branches; don't add a `pull_request` trigger, which would run it for forks too. Debug builds always log. For Release builds, turn logging on and watch it with:
+There is no CI, so check the formatting (`swift format lint --strict -r Sidewheel Tests Package.swift`) and run the tests before committing. Debug builds always log. For Release builds, turn logging on and watch it with:
 
 ```bash
 defaults write au.bradleyford.Sidewheel DebugLogging -bool YES

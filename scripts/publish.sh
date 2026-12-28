@@ -1,9 +1,10 @@
 #!/bin/bash
 # Releases a new version of Sidewheel through a pull request, so it works with a protected main:
-#   1. Asks for the new version, raises the build number, then builds, notarises and installs it with build.sh. If that
-#      fails, nothing is committed. The archive is kept with Xcode's own, as reading crash reports needs its symbols.
+#   1. Asks for the new version and runs the tests, then raises the build number, and builds, notarises and installs it
+#      with build.sh. If any of that fails, nothing is committed. The archive is kept with Xcode's own, as reading crash
+#      reports needs its symbols.
 #   2. Commits the new version to a release branch, and opens a pull request that lists the changes since the last release.
-#   3. Waits for the pull request's checks, and offers to merge it.
+#   3. Offers to merge the pull request.
 #   4. Tags the merged commit, and offers to publish it as a GitHub release. Its notes list the same changes,
 #      with a link to compare the two versions.
 #
@@ -141,6 +142,9 @@ or give it up: gh pr close $unfinished; git push origin --delete $unfinished; gi
   name_release
   if git rev-parse -q --verify "refs/tags/$TAG" >/dev/null; then die "$VERSION is already released"; fi
 
+  echo "==> Running the tests"
+  ./scripts/test.sh || die "the tests failed (see above)"
+
   echo "==> Releasing $VERSION (build $BUILD)"
   BUMPED=1
   project=$(sed -e "s/^\([[:space:]]*MARKETING_VERSION = \).*;\$/\1$VERSION;/" \
@@ -209,17 +213,6 @@ open_pull_request() {
 }
 
 merge_pull_request() {
-  local status
-  echo "==> Waiting for the checks (this can take several minutes)"
-  # They take a moment to appear. gh exits with 0 if they passed, 8 if they're still running.
-  for _ in $(seq 1 24); do
-    status=0
-    gh pr checks "$BRANCH" >/dev/null 2>&1 || status=$?
-    case "$status" in 0|8) break ;; esac
-    sleep 5
-  done
-  gh pr checks "$BRANCH" --watch --fail-fast || { later; die "the checks haven't passed (see above). If the code needs a fix, give this release up:
-  gh pr close $BRANCH; git push origin --delete $BRANCH; git branch -D $BRANCH"; }
   ask "Merge the pull request into main?" || { later; exit 0; }
   # Only the commit that was built, in case the branch has changed
   gh pr merge "$BRANCH" --squash --match-head-commit "$HEAD_COMMIT" --subject "Release $VERSION" --body "" ||
