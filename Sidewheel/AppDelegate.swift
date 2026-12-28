@@ -7,7 +7,7 @@ import ServiceManagement
 import SwiftUI
 
 @MainActor
-final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSWindowDelegate {
+final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     var statusItem: NSStatusItem!
     let connectionItem = NSMenuItem(title: "", action: nil, keyEquivalent: "")
     let connectionRow = MenuInfoRow()
@@ -20,7 +20,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSWind
         title: "Open \(ControlPermission.current.name) Settings…", action: #selector(openPermissionSettings),
         keyEquivalent: "")
     let settingsItem = NSMenuItem(title: "Settings…", action: #selector(openSettings), keyEquivalent: ",")
-    let toggleItem = NSMenuItem(title: "Pause", action: #selector(toggle), keyEquivalent: "p")
+    let toggleItem = NSMenuItem(title: "Pause", action: #selector(toggle), keyEquivalent: "")
     let loginItem = NSMenuItem(title: "Launch at Login", action: #selector(toggleLogin), keyEquivalent: "")
     var batteryTimer: Timer?
     var batteryRefreshing = false
@@ -59,9 +59,25 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSWind
         loginItem.target = self
         menu.addItem(loginItem)
         menu.addItem(.separator())
+        let aboutItem = NSMenuItem(title: "About Sidewheel", action: #selector(showAbout), keyEquivalent: "")
+        aboutItem.target = self
+        menu.addItem(aboutItem)
+        let updatesItem = NSMenuItem(
+            title: "Check for Updates…", action: #selector(checkForUpdates), keyEquivalent: "")
+        updatesItem.target = self
+        updatesItem.toolTip = "Opens the latest release on GitHub"
+        menu.addItem(updatesItem)
+        menu.addItem(.separator())
         menu.addItem(withTitle: "Quit Sidewheel", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
         menu.delegate = self
         statusItem.menu = menu
+
+        NSApp.mainMenu = makeMainMenu(target: self)
+        NotificationCenter.default.addObserver(
+            forName: NSWindow.willCloseNotification, object: nil, queue: .main
+        ) { [weak self] _ in
+            Task { @MainActor in self?.windowClosed() }  // once it's gone
+        }
 
         // Ask for permission once. This shows the system prompt, except on macOS 27.3 and later, which has none.
         // The value of kAXTrustedCheckOptionPrompt (a C global var, which Swift 6 won't read directly)
@@ -270,9 +286,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSWind
 
     @objc func openSettings() {
         if settingsWindow == nil {
-            let w = makeSettingsWindow(store: store)
-            w.delegate = self
-            settingsWindow = w
+            settingsWindow = makeSettingsWindow(store: store)
         }
         if let w = settingsWindow { bringToFront(w) }
     }
@@ -287,9 +301,32 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSWind
         window.orderFrontRegardless()
     }
 
-    func windowWillClose(_ notification: Notification) {
-        guard (notification.object as? NSWindow) === settingsWindow else { return }
-        NSApp.setActivationPolicy(.accessory)  // back to menu bar only
+    /// Sidewheel's own windows that are open, as opposed to its status item and alerts
+    private var openWindows: [NSWindow] {
+        NSApp.windows.filter { ($0.isVisible || $0.isMiniaturized) && $0.styleMask.contains(.closable) }
+    }
+
+    private func windowClosed() {
+        if openWindows.isEmpty { NSApp.setActivationPolicy(.accessory) }  // back to menu bar only
+    }
+
+    /// macOS's standard panel: the icon, name, version and copyright, with a link to the project
+    @objc func showAbout() {
+        let centred = NSMutableParagraphStyle()
+        centred.alignment = .center
+        let link = NSAttributedString(
+            string: "Sidewheel on GitHub",
+            attributes: [
+                .link: Links.repository, .font: NSFont.systemFont(ofSize: NSFont.smallSystemFontSize),
+                .paragraphStyle: centred,
+            ])
+        NSApp.orderFrontStandardAboutPanel(options: [.credits: link])
+        if let panel = openWindows.first(where: { $0 !== settingsWindow }) { bringToFront(panel) }
+    }
+
+    /// Sidewheel makes no connections itself, so this opens the latest release in the browser
+    @objc func checkForUpdates() {
+        NSWorkspace.shared.open(Links.latestRelease)
     }
 
     @objc func toggle() {
