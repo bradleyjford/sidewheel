@@ -2,9 +2,10 @@
 # Releases a new version of Sidewheel through a pull request, so it works with a protected main:
 #   1. Asks for the new version, raises the build number, then builds, notarises and installs it with build.sh. If that
 #      fails, nothing is committed. The archive is kept with Xcode's own, as reading crash reports needs its symbols.
-#   2. Commits the new version to a release branch, and opens a pull request for it.
+#   2. Commits the new version to a release branch, and opens a pull request that lists the changes since the last release.
 #   3. Waits for the pull request's checks, and offers to merge it.
-#   4. Tags the merged commit, and offers to publish it as a GitHub release.
+#   4. Tags the merged commit, and offers to publish it as a GitHub release. Its notes list the same changes,
+#      with a link to compare the two versions.
 #
 # One-time setup: see ./scripts/build.sh --help. Then install the GitHub CLI and sign in:
 #   brew install gh && gh auth login
@@ -18,7 +19,7 @@
 #   --open          launch the installed app afterwards (it is reopened anyway if it was running)
 #   --no-install    leave /Applications alone
 #   --finish        carry on with a release that stopped after it was built
-# Run it on main, with nothing uncommitted or unpushed.
+# Run it on main, with nothing uncommitted or unpushed. (--finish builds nothing, so it allows uncommitted changes.)
 set -euo pipefail
 cd "$(dirname "$0")/.."
 PBXPROJ=Sidewheel.xcodeproj/project.pbxproj
@@ -45,6 +46,7 @@ name_release() {
   TAG="v$VERSION"
   BRANCH="release/$TAG"
   ASSET="$OUT/Sidewheel-$VERSION.dmg"
+  NOTES="$OUT/notes-$VERSION.md"
 }
 
 # Makes git use a key file for GitHub and for signing, only while this script runs
@@ -74,7 +76,7 @@ use_ssh_key() {
 command -v gh >/dev/null || die "the GitHub CLI is missing: brew install gh && gh auth login"
 gh auth status >/dev/null 2>&1 || die "the GitHub CLI isn't signed in: gh auth login"
 [ "$(git symbolic-ref --short -q HEAD)" = main ] || die "releases are made from main"
-[ -z "$(git status --porcelain)" ] || die "there are uncommitted changes; commit or stash them first"
+[ "$FINISH" = 1 ] || [ -z "$(git status --porcelain)" ] || die "there are uncommitted changes; commit or stash them first"
 use_ssh_key
 git fetch -q --tags origin || die "could not fetch from origin"
 
@@ -169,10 +171,40 @@ or give it up: gh pr close $unfinished; git push origin --delete $unfinished; gi
 # Each step is skipped if it's already done, so that --finish can carry on from anywhere.
 pr() { gh pr view "$BRANCH" --json "$1" --jq "$2"; }
 
+# The commits in a release, given the last of them on main: those after the release before
+release_range() {
+  local last
+  if last=$(git describe --tags --abbrev=0 --match 'v*' "$1" 2>/dev/null); then echo "$last..$1"; else echo "$1"; fi
+}
+
+# What the release changes. Merged pull requests are one commit each on main, with their number in the title, which GitHub
+# makes a link.
+change_history() {
+  local range
+  range=$(release_range "$1")
+  printf '## Changes since the last release\n'
+  git log --first-parent --reverse --format='- %s' "$range"
+}
+
+pull_request_body() {
+  printf 'Raises the version to %s.\n\n' "$VERSION"
+  change_history "$(git merge-base origin/main "refs/heads/$BRANCH")"
+}
+
+release_notes() {
+  local range url
+  change_history "$TAG^"
+  range=$(release_range "$TAG^")
+  case "$range" in *..*)
+    url=$(gh repo view --json url --jq .url) || return 1
+    printf '\n**Full changelog:** %s\n' "$url/compare/${range%%..*}...$TAG" ;;
+  esac
+}
+
 open_pull_request() {
   echo "==> Opening a pull request for $BRANCH"
   git push -q origin "refs/heads/$BRANCH:refs/heads/$BRANCH" || { later; die "the release branch could not be pushed"; }
-  gh pr create --base main --head "$BRANCH" --title "Release $VERSION" --body "Raises the version to $VERSION." ||
+  gh pr create --base main --head "$BRANCH" --title "Release $VERSION" --body "$(pull_request_body)" ||
     { later; die "the pull request could not be opened"; }
 }
 
@@ -200,6 +232,10 @@ tag_release() {
     git rev-parse -q --verify "refs/heads/$BRANCH" >/dev/null || die "there is no release $VERSION to finish"
     open_pull_request
     state=OPEN
+  elif [ "$state" = OPEN ]; then
+    echo "==> Updating the pull request's description"
+    gh pr edit "$BRANCH" --body "$(pull_request_body)" >/dev/null ||
+      echo "warning: the description could not be updated (see above)" >&2
   fi
   HEAD_COMMIT=$(git rev-parse -q --verify "refs/heads/$BRANCH") || die "the branch $BRANCH is missing here"
   [ "$state" != CLOSED ] || die "the pull request for $BRANCH was closed without merging"
@@ -228,8 +264,14 @@ finish_release() {
 
   if gh release view "$TAG" >/dev/null 2>&1; then
     echo "==> $TAG is already published"
-  elif ask "Publish Sidewheel $VERSION on GitHub now?"; then
-    gh release create "$TAG" "$ASSET" --verify-tag --title "Sidewheel $VERSION" --generate-notes ||
+    return
+  fi
+  release_notes > "$NOTES" || { later; die "the release notes could not be written"; }
+  printf '==> Release notes, which you can edit in %s before you answer:\n\n' "$NOTES"
+  cat "$NOTES"
+  echo
+  if ask "Publish Sidewheel $VERSION on GitHub now?"; then
+    gh release create "$TAG" "$ASSET" --verify-tag --title "Sidewheel $VERSION" --notes-file "$NOTES" ||
       { later; die "the release was not published (see above)"; }
     echo "==> Published $VERSION"
   else
