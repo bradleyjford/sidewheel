@@ -19,8 +19,9 @@ To update, choose Quit from the menu bar icon, then do the same again and
 replace the old copy. Your settings are kept.
 
 ## First run
-- Give Sidewheel permission to control your Mac. Until you do, the menu bar icon
-  is a warning triangle, and its menu has a shortcut to the right settings page.
+- Give Sidewheel permission to control your Mac. A window shows you how whenever
+  it opens without it. Until you do, the menu bar icon is a warning triangle, and
+  **Finish Setting Up…** in its menu opens that window again.
   - **macOS 27.3 or later:** macOS doesn't ask, so you have to add Sidewheel
     yourself (see [Permission on macOS 27.3](#permission-on-macos-273)).
   - **macOS 27.0 to 27.2:** allow it in System Settings → Privacy & Security →
@@ -69,8 +70,8 @@ and every 5 minutes.
 ## Settings
 Choose **Settings…** (⌘,) from the menu bar icon.
 
-- **General:** start Sidewheel at login, see its version, and check for updates,
-  which opens the latest release in your browser.
+- **General:** start Sidewheel at login, see which permissions it has and its
+  version, and check for updates, which opens the latest release in your browser.
 - **Buttons:** pick an action for the middle, back and forward buttons, each
   direction of the thumb wheel, and the gesture button (click, or hold and
   move up/down/left/right). Actions include swipe back/forward, Mission

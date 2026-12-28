@@ -10,10 +10,19 @@ import UniformTypeIdentifiers
 struct SettingsSidebar: View {
     @EnvironmentObject var store: SettingsStore
     @EnvironmentObject var navigation: SettingsNavigation
+    @ObservedObject private var status = SetupStatus.shared
 
     var body: some View {
         List(selection: $navigation.page) {
-            Label("General", systemImage: "gearshape").tag(SettingsPage.general)
+            HStack {
+                Label("General", systemImage: "gearshape")
+                if status.control != .allowed {
+                    Spacer()
+                    Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(.orange)
+                        .accessibilityLabel("Needs your permission")
+                }
+            }
+            .tag(SettingsPage.general)
             Label("Buttons", systemImage: "computermouse").tag(SettingsPage.buttons)
             Label("Pointer & Scrolling", systemImage: "cursorarrow.motionlines").tag(SettingsPage.pointer)
             Section {
@@ -94,7 +103,9 @@ struct SettingsDetail: View {
 }
 
 struct GeneralPage: View {
+    @EnvironmentObject var store: SettingsStore
     @ObservedObject private var loginItem = LoginItem.shared
+    @ObservedObject private var status = SetupStatus.shared
 
     private var version: String {
         Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "Unknown"
@@ -112,6 +123,28 @@ struct GeneralPage: View {
                         .font(.caption).foregroundStyle(.secondary)
                 }
             }
+            Section("Permissions") {
+                LabeledContent(ControlPermission.current.name) {
+                    if status.control == .allowed {
+                        allowed
+                    } else {
+                        needed("Needed for Sidewheel to work")
+                        Button("Set Up…") {
+                            NSApp.sendAction(#selector(AppDelegate.showSetup), to: nil, from: nil)
+                        }
+                    }
+                }
+                LabeledContent("Input Monitoring") {
+                    if status.inputMonitoring {
+                        allowed
+                    } else if store.settings.usesGestureButton {
+                        needed("Needed for the gesture button")
+                        Button("Open Settings…") { status.openInputMonitoringSettings() }
+                    } else {
+                        Text("Only needed for the gesture button")
+                    }
+                }
+            }
             Section {
                 LabeledContent("Version", value: version)
                 LabeledContent("Updates") {
@@ -123,9 +156,31 @@ struct GeneralPage: View {
             }
         }
         .formStyle(.grouped)
-        .onAppear { loginItem.refresh() }
+        .onAppear { refresh() }
+        // Back from System Settings, for example
         .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
-            loginItem.refresh()
+            refresh()
+        }
+    }
+
+    private func refresh() {
+        loginItem.refresh()
+        status.refresh()
+    }
+
+    private var allowed: some View {
+        Label {
+            Text("Allowed")
+        } icon: {
+            Image(systemName: "checkmark.circle.fill").foregroundStyle(.green)
+        }
+    }
+
+    private func needed(_ why: String) -> some View {
+        Label {
+            Text(why)
+        } icon: {
+            Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(.orange)
         }
     }
 }

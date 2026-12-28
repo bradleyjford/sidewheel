@@ -59,6 +59,10 @@ final class SettingsViewController: NSSplitViewController, NSToolbarDelegate {
         }
     }
 
+    func show(_ page: SettingsPage) {
+        navigation.page = page
+    }
+
     private func host(_ view: some View) -> NSViewController {
         let controller = NSHostingController(
             rootView: view.environmentObject(store).environmentObject(navigation))
