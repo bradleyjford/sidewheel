@@ -5,6 +5,9 @@ import Cocoa
 
 enum Links {
     static let repository = URL(string: "https://github.com/bradleyjford/sidewheel")!
+    /// What Sidewheel can access, and what it does to limit that
+    static let security = URL(
+        string: "https://github.com/bradleyjford/sidewheel/blob/main/SECURITY.md#what-sidewheel-can-access")!
     static let latestRelease = URL(string: "https://github.com/bradleyjford/sidewheel/releases/latest")!
 }
 

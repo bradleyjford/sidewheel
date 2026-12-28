@@ -70,8 +70,7 @@ and every 5 minutes.
 ## Settings
 Choose **Settings…** (⌘,) from the menu bar icon.
 
-- **General:** start Sidewheel at login, see which permissions it has and its
-  version, and check for updates, which opens the latest release in your browser.
+- **General:** start Sidewheel at login, and see which permissions it has.
 - **Buttons:** pick an action for the middle, back and forward buttons, each
   direction of the thumb wheel, and the gesture button (click, or hold and
   move up/down/left/right). Actions include swipe back/forward, Mission
@@ -87,6 +86,8 @@ Choose **Settings…** (⌘,) from the menu bar icon.
   thumb wheel direction and how far it turns per repeated action, and swapping
   the left and right buttons. These affect only the Logitech mouse.
   The trackpad and other mice keep their System Settings.
+- **About:** see its version, and check for updates, which opens the latest
+  release in your browser.
 
 Sidewheel signs its settings with a key that it keeps in your login keychain. If
 anything else changes them, it doesn't use them: it starts from its defaults and

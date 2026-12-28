@@ -11,6 +11,7 @@ enum SettingsPage: Hashable {
     case pointer
     /// An app's own actions, by its bundle ID
     case app(String)
+    case about
 }
 
 @MainActor
@@ -75,6 +76,7 @@ final class SettingsViewController: NSSplitViewController, NSToolbarDelegate {
         case .general: return "General"
         case .buttons: return "Buttons"
         case .pointer: return "Pointer & Scrolling"
+        case .about: return "About"
         case .app(let bundleID): return store.settings.apps.first { $0.bundleID == bundleID }?.name ?? "Buttons"
         }
     }

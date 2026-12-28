@@ -50,6 +50,9 @@ struct SettingsSidebar: View {
                     .help("Give an app its own actions")
                 }
             }
+            Section {
+                Label("About", systemImage: "info.circle").tag(SettingsPage.about)
+            }
         }
         .listStyle(.sidebar)
         .onDeleteCommand {
@@ -95,6 +98,7 @@ struct SettingsDetail: View {
             case .buttons: ProfileEditor(bundleID: nil)
             case .pointer: PointerPage()
             case .app(let bundleID): ProfileEditor(bundleID: bundleID)
+            case .about: AboutPage()
             }
         }
         // Each page starts at its top, and leaving one stops its shortcut recorder
@@ -106,10 +110,6 @@ struct GeneralPage: View {
     @EnvironmentObject var store: SettingsStore
     @ObservedObject private var loginItem = LoginItem.shared
     @ObservedObject private var status = SetupStatus.shared
-
-    private var version: String {
-        Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "Unknown"
-    }
 
     var body: some View {
         Form {
@@ -145,15 +145,6 @@ struct GeneralPage: View {
                     }
                 }
             }
-            Section {
-                LabeledContent("Version", value: version)
-                LabeledContent("Updates") {
-                    Button("Check for Updates…") { NSWorkspace.shared.open(Links.latestRelease) }
-                }
-            } footer: {
-                Text("Opens the latest release on GitHub in your browser.")
-                    .font(.caption).foregroundStyle(.secondary)
-            }
         }
         .formStyle(.grouped)
         .onAppear { refresh() }
@@ -182,6 +173,43 @@ struct GeneralPage: View {
         } icon: {
             Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(.orange)
         }
+    }
+}
+
+struct AboutPage: View {
+    private func info(_ key: String) -> String {
+        Bundle.main.object(forInfoDictionaryKey: key) as? String ?? ""
+    }
+
+    var body: some View {
+        Form {
+            Section {
+                VStack(spacing: 6) {
+                    Image(nsImage: NSApp.applicationIconImage).resizable().frame(width: 96, height: 96)
+                        .accessibilityHidden(true)
+                    Text("Sidewheel").font(.title.bold())
+                    Text(info("NSHumanReadableCopyright")).font(.callout).foregroundStyle(.secondary)
+                }
+                .frame(maxWidth: .infinity)
+                .padding(.vertical, 8)
+            }
+            Section {
+                LabeledContent("Version") {
+                    Text(info("CFBundleShortVersionString")).textSelection(.enabled)
+                    Button("Check for Updates…") { NSWorkspace.shared.open(Links.latestRelease) }
+                }
+            } footer: {
+                Text("Opens the latest release on GitHub in your browser.")
+                    .font(.caption).foregroundStyle(.secondary)
+            }
+            Section {
+                LabeledContent("Source code") { Link("Sidewheel on GitHub", destination: Links.repository) }
+                LabeledContent("Privacy and security") {
+                    Link("What Sidewheel can access", destination: Links.security)
+                }
+            }
+        }
+        .formStyle(.grouped)
     }
 }
 

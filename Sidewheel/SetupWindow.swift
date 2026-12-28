@@ -42,6 +42,7 @@ struct SetupView: View {
         )
         .foregroundStyle(.secondary)
         .multilineTextAlignment(.center)
+        Link("What Sidewheel can access", destination: Links.security)
 
         VStack(alignment: .leading, spacing: 10) {
             ForEach(Array(ControlPermission.current.steps(limited: limited).enumerated()), id: \.offset) { i, step in

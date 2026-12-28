@@ -277,12 +277,20 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     // MARK: Actions
 
     @objc func openSettings() {
+        // General says what's missing
+        let isOpen = settingsWindow?.isVisible ?? false
+        showSettings(setupStatus.control != .allowed && !isOpen ? .general : nil)
+    }
+
+    @objc func showAbout() {
+        showSettings(.about)
+    }
+
+    /// Opens Settings at a page, or at the one it was on
+    private func showSettings(_ page: SettingsPage?) {
         let window = settingsWindow ?? makeSettingsWindow(store: store)
         settingsWindow = window
-        // General says what's missing
-        if setupStatus.control != .allowed, !window.isVisible {
-            (window.contentViewController as? SettingsViewController)?.show(.general)
-        }
+        if let page { (window.contentViewController as? SettingsViewController)?.show(page) }
         bringToFront(window)
     }
 
@@ -310,20 +318,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
     private func windowClosed() {
         if openWindows.isEmpty { NSApp.setActivationPolicy(.accessory) }  // back to menu bar only
-    }
-
-    /// macOS's standard panel: the icon, name, version and copyright, with a link to the project
-    @objc func showAbout() {
-        let centred = NSMutableParagraphStyle()
-        centred.alignment = .center
-        let link = NSAttributedString(
-            string: "Sidewheel on GitHub",
-            attributes: [
-                .link: Links.repository, .font: NSFont.systemFont(ofSize: NSFont.smallSystemFontSize),
-                .paragraphStyle: centred,
-            ])
-        NSApp.orderFrontStandardAboutPanel(options: [.credits: link])
-        if let panel = openWindows.first(where: { $0 !== settingsWindow && $0 !== setupWindow }) { bringToFront(panel) }
     }
 
     /// Sidewheel makes no connections itself, so this opens the latest release in the browser
