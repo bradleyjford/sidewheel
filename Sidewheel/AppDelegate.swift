@@ -270,13 +270,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSWind
 
     @objc func openSettings() {
         if settingsWindow == nil {
-            let w = NSWindow(
-                contentViewController: NSHostingController(rootView: SettingsView().environmentObject(store)))
-            w.title = "Sidewheel Settings"
-            w.styleMask = [.titled, .closable, .miniaturizable, .resizable]
-            w.isReleasedWhenClosed = false
-            w.setContentSize(NSSize(width: 760, height: 600))
-            w.center()
+            let w = makeSettingsWindow(store: store)
             w.delegate = self
             settingsWindow = w
         }

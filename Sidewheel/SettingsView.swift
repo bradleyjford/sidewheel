@@ -4,69 +4,46 @@ import Carbon.HIToolbox
 import SwiftUI
 import UniformTypeIdentifiers
 
-struct SettingsView: View {
-    var body: some View {
-        TabView {
-            ButtonsTab()
-                .tabItem { Label("Buttons", systemImage: "computermouse") }
-            PointerTab()
-                .tabItem { Label("Pointer & Scrolling", systemImage: "cursorarrow.motionlines") }
-        }
-        .frame(minWidth: 720, minHeight: 560)
-    }
-}
+// MARK: Sidebar
 
-// MARK: Buttons
-
-private let allAppsTag = ""
-
-struct ButtonsTab: View {
+struct SettingsSidebar: View {
     @EnvironmentObject var store: SettingsStore
-    @State private var selection: String = allAppsTag
+    @EnvironmentObject var navigation: SettingsNavigation
 
     var body: some View {
-        HStack(spacing: 0) {
-            VStack(spacing: 0) {
-                List(selection: $selection) {
-                    Label("All Apps", systemImage: "square.grid.2x2").tag(allAppsTag)
-                    Section("App overrides") {
-                        ForEach(store.settings.apps) { app in
-                            HStack {
-                                Image(nsImage: icon(for: app.bundleID)).resizable().frame(width: 16, height: 16)
-                                Text(app.name)
-                            }.tag(app.bundleID)
-                        }
+        List(selection: $navigation.page) {
+            Label("Buttons", systemImage: "computermouse").tag(SettingsPage.buttons)
+            Label("Pointer & Scrolling", systemImage: "cursorarrow.motionlines").tag(SettingsPage.pointer)
+            Section {
+                ForEach(store.settings.apps) { app in
+                    Label {
+                        Text(app.name)
+                    } icon: {
+                        Image(nsImage: appIcon(for: app.bundleID)).resizable().frame(width: 18, height: 18)
+                    }
+                    .tag(SettingsPage.app(app.bundleID))
+                    .contextMenu {
+                        Button("Remove") { navigation.removeApp(app.bundleID, from: store) }
                     }
                 }
-                Divider()
-                HStack(spacing: 0) {
+            } header: {
+                HStack {
+                    Text("App Overrides")
+                    Spacer()
                     Button {
                         addApp()
                     } label: {
-                        Image(systemName: "plus").frame(width: 24, height: 20)
+                        Label("Add App…", systemImage: "plus").labelStyle(.iconOnly)
                     }
-                    Button {
-                        removeSelected()
-                    } label: {
-                        Image(systemName: "minus").frame(width: 24, height: 20)
-                    }
-                    .disabled(selection == allAppsTag)
-                    Spacer()
+                    .buttonStyle(.borderless)
+                    .help("Give an app its own actions")
                 }
-                .buttonStyle(.borderless)
-                .padding(4)
             }
-            .frame(width: 210)
-            Divider()
-            ProfileEditor(bundleID: selection == allAppsTag ? nil : selection)
         }
-    }
-
-    private func icon(for bundleID: String) -> NSImage {
-        if let url = NSWorkspace.shared.urlForApplication(withBundleIdentifier: bundleID) {
-            return NSWorkspace.shared.icon(forFile: url.path)
+        .listStyle(.sidebar)
+        .onDeleteCommand {
+            if case .app(let bundleID) = navigation.page { navigation.removeApp(bundleID, from: store) }
         }
-        return NSImage(systemSymbolName: "app", accessibilityDescription: nil) ?? NSImage()
     }
 
     private func addApp() {
@@ -82,25 +59,57 @@ struct ButtonsTab: View {
                 let name = FileManager.default.displayName(atPath: url.path).replacingOccurrences(of: ".app", with: "")
                 store.settings.apps.append(AppProfile(bundleID: id, name: name))
             }
-            selection = id
+            navigation.page = .app(id)
         }
     }
+}
 
-    private func removeSelected() {
-        store.settings.apps.removeAll { $0.bundleID == selection }
-        selection = allAppsTag
+@MainActor
+private func appIcon(for bundleID: String) -> NSImage {
+    if let url = NSWorkspace.shared.urlForApplication(withBundleIdentifier: bundleID) {
+        return NSWorkspace.shared.icon(forFile: url.path)
+    }
+    return NSImage(systemSymbolName: "app", accessibilityDescription: nil) ?? NSImage()
+}
+
+// MARK: Pages
+
+struct SettingsDetail: View {
+    @EnvironmentObject var navigation: SettingsNavigation
+
+    var body: some View {
+        Group {
+            switch navigation.page {
+            case .buttons: ProfileEditor(bundleID: nil)
+            case .pointer: PointerPage()
+            case .app(let bundleID): ProfileEditor(bundleID: bundleID)
+            }
+        }
+        // Each page starts at its top, and leaving one stops its shortcut recorder
+        .id(navigation.page)
     }
 }
 
 struct ProfileEditor: View {
     @EnvironmentObject var store: SettingsStore
+    @EnvironmentObject var navigation: SettingsNavigation
     let bundleID: String?
+
+    private var app: AppProfile? {
+        store.settings.apps.first { $0.bundleID == bundleID }
+    }
 
     var body: some View {
         Form {
-            if let bundleID, let app = store.settings.apps.first(where: { $0.bundleID == bundleID }) {
-                Text("Settings for \(app.name). Anything left as “Same as All Apps” follows the All Apps settings.")
-                    .font(.callout).foregroundStyle(.secondary)
+            if let app {
+                Section {
+                    HStack(spacing: 12) {
+                        Image(nsImage: appIcon(for: app.bundleID)).resizable().frame(width: 40, height: 40)
+                            .accessibilityHidden(true)
+                        Text("These actions apply while \(app.name) is in front. “Same as All Apps” follows Buttons.")
+                            .foregroundStyle(.secondary)
+                    }
+                }
             }
             Section("Buttons") {
                 ForEach([Control.middle, .back, .forward]) { ActionRow(control: $0, bundleID: bundleID) }
@@ -129,6 +138,13 @@ struct ProfileEditor: View {
                     "Needs Input Monitoring permission. If macOS won't let Sidewheel take the button over Bluetooth, only the click can be changed (on its own, it switches apps); hold + move then needs the Logitech USB receiver. Status: \(store.gestureButtonStatus)"
                 )
                 .font(.caption).foregroundStyle(.secondary)
+            }
+            if let app {
+                Section {
+                    Button("Remove \(app.name)", role: .destructive) {
+                        navigation.removeApp(app.bundleID, from: store)
+                    }
+                }
             }
         }
         .formStyle(.grouped)
@@ -280,7 +296,7 @@ private func keyName(_ e: NSEvent) -> String {
 
 // MARK: Pointer & Scrolling
 
-struct PointerTab: View {
+struct PointerPage: View {
     @EnvironmentObject var store: SettingsStore
 
     var body: some View {
