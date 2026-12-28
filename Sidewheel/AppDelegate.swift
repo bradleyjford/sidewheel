@@ -3,11 +3,10 @@
 import Cocoa
 import IOKit
 import IOKit.hid
-import ServiceManagement
 import SwiftUI
 
 @MainActor
-final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSWindowDelegate {
+final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     var statusItem: NSStatusItem!
     let connectionItem = NSMenuItem(title: "", action: nil, keyEquivalent: "")
     let connectionRow = MenuInfoRow()
@@ -17,11 +16,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSWind
     let limitedPermissionItem = NSMenuItem(
         title: "Added with Choose Apps, which isn't enough", action: nil, keyEquivalent: "")
     let permissionItem = NSMenuItem(
-        title: "Open \(ControlPermission.current.name) Settings…", action: #selector(openPermissionSettings),
-        keyEquivalent: "")
+        title: "Finish Setting Up…", action: #selector(showSetup), keyEquivalent: "")
     let settingsItem = NSMenuItem(title: "Settings…", action: #selector(openSettings), keyEquivalent: ",")
-    let toggleItem = NSMenuItem(title: "Pause", action: #selector(toggle), keyEquivalent: "p")
-    let loginItem = NSMenuItem(title: "Launch at Login", action: #selector(toggleLogin), keyEquivalent: "")
+    let toggleItem = NSMenuItem(title: "Pause", action: #selector(toggle), keyEquivalent: "")
     var batteryTimer: Timer?
     var batteryRefreshing = false
     var userPaused = false
@@ -29,6 +26,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSWind
     var notifyPort: IONotificationPortRef?
     var iterators: [io_iterator_t] = []
     var settingsWindow: NSWindow?
+    var setupWindow: NSWindow?
+    let setupStatus = SetupStatus.shared
     let engine = Engine.shared
     let store = SettingsStore.shared
     let secureInput = SecureInputMonitor.shared
@@ -56,17 +55,26 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSWind
         menu.addItem(settingsItem)
         toggleItem.target = self
         menu.addItem(toggleItem)
-        loginItem.target = self
-        menu.addItem(loginItem)
+        menu.addItem(.separator())
+        let aboutItem = NSMenuItem(title: "About Sidewheel", action: #selector(showAbout), keyEquivalent: "")
+        aboutItem.target = self
+        menu.addItem(aboutItem)
+        let updatesItem = NSMenuItem(
+            title: "Check for Updates…", action: #selector(checkForUpdates), keyEquivalent: "")
+        updatesItem.target = self
+        updatesItem.toolTip = "Opens the latest release on GitHub"
+        menu.addItem(updatesItem)
         menu.addItem(.separator())
         menu.addItem(withTitle: "Quit Sidewheel", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
         menu.delegate = self
         statusItem.menu = menu
 
-        // Ask for permission once. This shows the system prompt, except on macOS 27.3 and later, which has none.
-        // The value of kAXTrustedCheckOptionPrompt (a C global var, which Swift 6 won't read directly)
-        let opts = ["AXTrustedCheckOptionPrompt": true] as CFDictionary
-        _ = AXIsProcessTrustedWithOptions(opts)
+        NSApp.mainMenu = makeMainMenu(target: self)
+        NotificationCenter.default.addObserver(
+            forName: NSWindow.willCloseNotification, object: nil, queue: .main
+        ) { [weak self] _ in
+            Task { @MainActor in self?.windowClosed() }  // once it's gone
+        }
 
         store.onChange = { [weak self] old, new in self?.settingsChanged(old, new) }
         secureInput.onChange = { [weak self] in self?.updateUI() }
@@ -81,9 +89,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSWind
             }
         }
 
-        updateLoginItem()
         startTap()
         startWatching()
+        if setupStatus.control != .allowed { showSetup() }
         if let problem = store.loadProblem {
             Task { self.showSettingsProblem(problem.title, problem.detail) }
         }
@@ -269,18 +277,28 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSWind
     // MARK: Actions
 
     @objc func openSettings() {
-        if settingsWindow == nil {
-            let w = NSWindow(
-                contentViewController: NSHostingController(rootView: SettingsView().environmentObject(store)))
-            w.title = "Sidewheel Settings"
-            w.styleMask = [.titled, .closable, .miniaturizable, .resizable]
-            w.isReleasedWhenClosed = false
-            w.setContentSize(NSSize(width: 760, height: 600))
-            w.center()
-            w.delegate = self
-            settingsWindow = w
-        }
-        if let w = settingsWindow { bringToFront(w) }
+        // General says what's missing
+        let isOpen = settingsWindow?.isVisible ?? false
+        showSettings(setupStatus.control != .allowed && !isOpen ? .general : nil)
+    }
+
+    @objc func showAbout() {
+        showSettings(.about)
+    }
+
+    /// Opens Settings at a page, or at the one it was on
+    private func showSettings(_ page: SettingsPage?) {
+        let window = settingsWindow ?? makeSettingsWindow(store: store)
+        settingsWindow = window
+        if let page { (window.contentViewController as? SettingsViewController)?.show(page) }
+        bringToFront(window)
+    }
+
+    /// Explains how to give Sidewheel its permission
+    @objc func showSetup() {
+        let window = setupWindow ?? makeSetupWindow()
+        setupWindow = window
+        bringToFront(window)
     }
 
     /// Menu bar apps don't become active when their status item menu is used, so on
@@ -293,9 +311,18 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSWind
         window.orderFrontRegardless()
     }
 
-    func windowWillClose(_ notification: Notification) {
-        guard (notification.object as? NSWindow) === settingsWindow else { return }
-        NSApp.setActivationPolicy(.accessory)  // back to menu bar only
+    /// Sidewheel's own windows that are open, as opposed to its status item and alerts
+    private var openWindows: [NSWindow] {
+        NSApp.windows.filter { ($0.isVisible || $0.isMiniaturized) && $0.styleMask.contains(.closable) }
+    }
+
+    private func windowClosed() {
+        if openWindows.isEmpty { NSApp.setActivationPolicy(.accessory) }  // back to menu bar only
+    }
+
+    /// Sidewheel makes no connections itself, so this opens the latest release in the browser
+    @objc func checkForUpdates() {
+        NSWorkspace.shared.open(Links.latestRelease)
     }
 
     @objc func toggle() {
@@ -304,45 +331,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSWind
         engine.refreshGestureButton()  // a paused app hands the gesture button back to the mouse
     }
 
-    @objc func openPermissionSettings() {
-        // This opens the right page whatever macOS calls it (see ControlPermission)
-        if let url = URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility") {
-            NSWorkspace.shared.open(url)
-        }
-    }
-
-    @objc func toggleLogin() {
-        let service = SMAppService.mainApp
-        do {
-            if service.status == .enabled {
-                try service.unregister()
-            } else {
-                try service.register()
-                if service.status == .requiresApproval {
-                    SMAppService.openSystemSettingsLoginItems()
-                }
-            }
-        } catch {
-            let alert = NSAlert()
-            alert.messageText = "Couldn't change Launch at Login"
-            alert.informativeText = error.localizedDescription
-            NSApp.activate()
-            alert.window.orderFrontRegardless()
-            alert.runModal()
-        }
-        updateLoginItem()
-    }
-
     // MARK: State + UI
-
-    func updateLoginItem() {
-        loginItem.state = (SMAppService.mainApp.status == .enabled) ? .on : .off
-    }
 
     func applyState() {
         engine.setState(connected: mouseConnected, paused: userPaused)
         // Show the icon while the mouse is connected, or while permission is missing
         statusItem.isVisible = mouseConnected || !engine.isTapInstalled
+        setupStatus.mouseConnected = mouseConnected
+        setupStatus.refresh()
         updateUI()
     }
 
@@ -356,10 +352,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSWind
         let limited = !engine.isTapInstalled && ControlPermission.current.isLimitedToChosenApps
         limitedPermissionItem.isHidden = !limited
         permissionItem.isHidden = engine.isTapInstalled
-        permissionItem.toolTip =
-            limited
-            ? "Select Sidewheel, click −, then add it again with Override System Protections."
-            : ControlPermission.current.help
         toggleItem.isHidden = !engine.isTapInstalled
         toggleItem.title = userPaused ? "Resume" : "Pause"
         let secureHolder = secureInput.current?.name

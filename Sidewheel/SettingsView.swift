@@ -1,72 +1,63 @@
 // The Settings window.
 
 import Carbon.HIToolbox
+import ServiceManagement
 import SwiftUI
 import UniformTypeIdentifiers
 
-struct SettingsView: View {
-    var body: some View {
-        TabView {
-            ButtonsTab()
-                .tabItem { Label("Buttons", systemImage: "computermouse") }
-            PointerTab()
-                .tabItem { Label("Pointer & Scrolling", systemImage: "cursorarrow.motionlines") }
-        }
-        .frame(minWidth: 720, minHeight: 560)
-    }
-}
+// MARK: Sidebar
 
-// MARK: Buttons
-
-private let allAppsTag = ""
-
-struct ButtonsTab: View {
+struct SettingsSidebar: View {
     @EnvironmentObject var store: SettingsStore
-    @State private var selection: String = allAppsTag
+    @EnvironmentObject var navigation: SettingsNavigation
+    @ObservedObject private var status = SetupStatus.shared
 
     var body: some View {
-        HStack(spacing: 0) {
-            VStack(spacing: 0) {
-                List(selection: $selection) {
-                    Label("All Apps", systemImage: "square.grid.2x2").tag(allAppsTag)
-                    Section("App overrides") {
-                        ForEach(store.settings.apps) { app in
-                            HStack {
-                                Image(nsImage: icon(for: app.bundleID)).resizable().frame(width: 16, height: 16)
-                                Text(app.name)
-                            }.tag(app.bundleID)
-                        }
+        List(selection: $navigation.page) {
+            HStack {
+                Label("General", systemImage: "gearshape")
+                if status.control != .allowed {
+                    Spacer()
+                    Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(.orange)
+                        .accessibilityLabel("Needs your permission")
+                }
+            }
+            .tag(SettingsPage.general)
+            Label("Buttons", systemImage: "computermouse").tag(SettingsPage.buttons)
+            Label("Pointer & Scrolling", systemImage: "cursorarrow.motionlines").tag(SettingsPage.pointer)
+            Section {
+                ForEach(store.settings.apps) { app in
+                    Label {
+                        Text(app.name)
+                    } icon: {
+                        Image(nsImage: appIcon(for: app.bundleID)).resizable().frame(width: 18, height: 18)
+                    }
+                    .tag(SettingsPage.app(app.bundleID))
+                    .contextMenu {
+                        Button("Remove") { navigation.removeApp(app.bundleID, from: store) }
                     }
                 }
-                Divider()
-                HStack(spacing: 0) {
+            } header: {
+                HStack {
+                    Text("App Overrides")
+                    Spacer()
                     Button {
                         addApp()
                     } label: {
-                        Image(systemName: "plus").frame(width: 24, height: 20)
+                        Label("Add App…", systemImage: "plus").labelStyle(.iconOnly)
                     }
-                    Button {
-                        removeSelected()
-                    } label: {
-                        Image(systemName: "minus").frame(width: 24, height: 20)
-                    }
-                    .disabled(selection == allAppsTag)
-                    Spacer()
+                    .buttonStyle(.borderless)
+                    .help("Give an app its own actions")
                 }
-                .buttonStyle(.borderless)
-                .padding(4)
             }
-            .frame(width: 210)
-            Divider()
-            ProfileEditor(bundleID: selection == allAppsTag ? nil : selection)
+            Section {
+                Label("About", systemImage: "info.circle").tag(SettingsPage.about)
+            }
         }
-    }
-
-    private func icon(for bundleID: String) -> NSImage {
-        if let url = NSWorkspace.shared.urlForApplication(withBundleIdentifier: bundleID) {
-            return NSWorkspace.shared.icon(forFile: url.path)
+        .listStyle(.sidebar)
+        .onDeleteCommand {
+            if case .app(let bundleID) = navigation.page { navigation.removeApp(bundleID, from: store) }
         }
-        return NSImage(systemSymbolName: "app", accessibilityDescription: nil) ?? NSImage()
     }
 
     private func addApp() {
@@ -82,25 +73,166 @@ struct ButtonsTab: View {
                 let name = FileManager.default.displayName(atPath: url.path).replacingOccurrences(of: ".app", with: "")
                 store.settings.apps.append(AppProfile(bundleID: id, name: name))
             }
-            selection = id
+            navigation.page = .app(id)
+        }
+    }
+}
+
+@MainActor
+private func appIcon(for bundleID: String) -> NSImage {
+    if let url = NSWorkspace.shared.urlForApplication(withBundleIdentifier: bundleID) {
+        return NSWorkspace.shared.icon(forFile: url.path)
+    }
+    return NSImage(systemSymbolName: "app", accessibilityDescription: nil) ?? NSImage()
+}
+
+// MARK: Pages
+
+struct SettingsDetail: View {
+    @EnvironmentObject var navigation: SettingsNavigation
+
+    var body: some View {
+        Group {
+            switch navigation.page {
+            case .general: GeneralPage()
+            case .buttons: ProfileEditor(bundleID: nil)
+            case .pointer: PointerPage()
+            case .app(let bundleID): ProfileEditor(bundleID: bundleID)
+            case .about: AboutPage()
+            }
+        }
+        // Each page starts at its top, and leaving one stops its shortcut recorder
+        .id(navigation.page)
+    }
+}
+
+struct GeneralPage: View {
+    @EnvironmentObject var store: SettingsStore
+    @ObservedObject private var loginItem = LoginItem.shared
+    @ObservedObject private var status = SetupStatus.shared
+
+    var body: some View {
+        Form {
+            Section {
+                Toggle(
+                    "Launch at login",
+                    isOn: Binding(get: { loginItem.status == .enabled }, set: { loginItem.set($0) }))
+            } footer: {
+                if loginItem.status == .requiresApproval {
+                    Text("To finish turning this on, allow Sidewheel in System Settings → General → Login Items.")
+                        .font(.caption).foregroundStyle(.secondary)
+                }
+            }
+            Section("Permissions") {
+                LabeledContent(ControlPermission.current.name) {
+                    if status.control == .allowed {
+                        allowed
+                    } else {
+                        needed("Needed for Sidewheel to work")
+                        Button("Set Up…") {
+                            NSApp.sendAction(#selector(AppDelegate.showSetup), to: nil, from: nil)
+                        }
+                    }
+                }
+                LabeledContent("Input Monitoring") {
+                    if status.inputMonitoring {
+                        allowed
+                    } else if store.settings.usesGestureButton {
+                        needed("Needed for the gesture button")
+                        Button("Open Settings…") { status.openInputMonitoringSettings() }
+                    } else {
+                        Text("Only needed for the gesture button")
+                    }
+                }
+            }
+        }
+        .formStyle(.grouped)
+        .onAppear { refresh() }
+        // Back from System Settings, for example
+        .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
+            refresh()
         }
     }
 
-    private func removeSelected() {
-        store.settings.apps.removeAll { $0.bundleID == selection }
-        selection = allAppsTag
+    private func refresh() {
+        loginItem.refresh()
+        status.refresh()
+    }
+
+    private var allowed: some View {
+        Label {
+            Text("Allowed")
+        } icon: {
+            Image(systemName: "checkmark.circle.fill").foregroundStyle(.green)
+        }
+    }
+
+    private func needed(_ why: String) -> some View {
+        Label {
+            Text(why)
+        } icon: {
+            Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(.orange)
+        }
+    }
+}
+
+struct AboutPage: View {
+    private func info(_ key: String) -> String {
+        Bundle.main.object(forInfoDictionaryKey: key) as? String ?? ""
+    }
+
+    var body: some View {
+        Form {
+            Section {
+                VStack(spacing: 6) {
+                    Image(nsImage: NSApp.applicationIconImage).resizable().frame(width: 96, height: 96)
+                        .accessibilityHidden(true)
+                    Text("Sidewheel").font(.title.bold())
+                    Text(info("NSHumanReadableCopyright")).font(.callout).foregroundStyle(.secondary)
+                }
+                .frame(maxWidth: .infinity)
+                .padding(.vertical, 8)
+            }
+            Section {
+                LabeledContent("Version") {
+                    Text(info("CFBundleShortVersionString")).textSelection(.enabled)
+                    Button("Check for Updates…") { NSWorkspace.shared.open(Links.latestRelease) }
+                }
+            } footer: {
+                Text("Opens the latest release on GitHub in your browser.")
+                    .font(.caption).foregroundStyle(.secondary)
+            }
+            Section {
+                LabeledContent("Source code") { Link("Sidewheel on GitHub", destination: Links.repository) }
+                LabeledContent("Privacy and security") {
+                    Link("What Sidewheel can access", destination: Links.security)
+                }
+            }
+        }
+        .formStyle(.grouped)
     }
 }
 
 struct ProfileEditor: View {
     @EnvironmentObject var store: SettingsStore
+    @EnvironmentObject var navigation: SettingsNavigation
     let bundleID: String?
+
+    private var app: AppProfile? {
+        store.settings.apps.first { $0.bundleID == bundleID }
+    }
 
     var body: some View {
         Form {
-            if let bundleID, let app = store.settings.apps.first(where: { $0.bundleID == bundleID }) {
-                Text("Settings for \(app.name). Anything left as “Same as All Apps” follows the All Apps settings.")
-                    .font(.callout).foregroundStyle(.secondary)
+            if let app {
+                Section {
+                    HStack(spacing: 12) {
+                        Image(nsImage: appIcon(for: app.bundleID)).resizable().frame(width: 40, height: 40)
+                            .accessibilityHidden(true)
+                        Text("These actions apply while \(app.name) is in front. “Same as All Apps” follows Buttons.")
+                            .foregroundStyle(.secondary)
+                    }
+                }
             }
             Section("Buttons") {
                 ForEach([Control.middle, .back, .forward]) { ActionRow(control: $0, bundleID: bundleID) }
@@ -129,6 +261,13 @@ struct ProfileEditor: View {
                     "Needs Input Monitoring permission. If macOS won't let Sidewheel take the button over Bluetooth, only the click can be changed (on its own, it switches apps); hold + move then needs the Logitech USB receiver. Status: \(store.gestureButtonStatus)"
                 )
                 .font(.caption).foregroundStyle(.secondary)
+            }
+            if let app {
+                Section {
+                    Button("Remove \(app.name)", role: .destructive) {
+                        navigation.removeApp(app.bundleID, from: store)
+                    }
+                }
             }
         }
         .formStyle(.grouped)
@@ -280,7 +419,7 @@ private func keyName(_ e: NSEvent) -> String {
 
 // MARK: Pointer & Scrolling
 
-struct PointerTab: View {
+struct PointerPage: View {
     @EnvironmentObject var store: SettingsStore
 
     var body: some View {

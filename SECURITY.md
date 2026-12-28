@@ -18,7 +18,9 @@ unless you'd rather not be.
 ## Supported versions
 Only the [latest release](https://github.com/bradleyjford/sidewheel/releases/latest)
 gets security fixes. Sidewheel doesn't update itself or check for new versions. To
-hear about them, choose Watch → Custom → Releases on this repository.
+hear about them, choose Watch → Custom → Releases on this repository. **Check for
+Updates…** in its menu opens the latest release in your browser, and **About
+Sidewheel** shows the version you have.
 
 ## What Sidewheel can access
 Sidewheel needs a powerful macOS permission: Accessibility, which macOS 27.3 and

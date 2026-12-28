@@ -19,8 +19,9 @@ To update, choose Quit from the menu bar icon, then do the same again and
 replace the old copy. Your settings are kept.
 
 ## First run
-- Give Sidewheel permission to control your Mac. Until you do, the menu bar icon
-  is a warning triangle, and its menu has a shortcut to the right settings page.
+- Give Sidewheel permission to control your Mac. A window shows you how whenever
+  it opens without it. Until you do, the menu bar icon is a warning triangle, and
+  **Finish Setting Up…** in its menu opens that window again.
   - **macOS 27.3 or later:** macOS doesn't ask, so you have to add Sidewheel
     yourself (see [Permission on macOS 27.3](#permission-on-macos-273)).
   - **macOS 27.0 to 27.2:** allow it in System Settings → Privacy & Security →
@@ -29,7 +30,8 @@ replace the old copy. Your settings are kept.
     Security → Accessibility.
 - If you give the gesture button an action, macOS also asks for Input
   Monitoring (see [Gesture button](#gesture-button)).
-- To start it at login, choose **Launch at Login** from the menu bar icon.
+- To start it at login, choose **Settings…** from the menu bar icon, then turn on
+  **Launch at login** under General.
 - **Pause** in the same menu turns the remapping off until you choose
   **Resume**.
 
@@ -68,6 +70,7 @@ and every 5 minutes.
 ## Settings
 Choose **Settings…** (⌘,) from the menu bar icon.
 
+- **General:** start Sidewheel at login, and see which permissions it has.
 - **Buttons:** pick an action for the middle, back and forward buttons, each
   direction of the thumb wheel, and the gesture button (click, or hold and
   move up/down/left/right). Actions include swipe back/forward, Mission
@@ -83,6 +86,8 @@ Choose **Settings…** (⌘,) from the menu bar icon.
   thumb wheel direction and how far it turns per repeated action, and swapping
   the left and right buttons. These affect only the Logitech mouse.
   The trackpad and other mice keep their System Settings.
+- **About:** see its version, and check for updates, which opens the latest
+  release in your browser.
 
 Sidewheel signs its settings with a key that it keeps in your login keychain. If
 anything else changes them, it doesn't use them: it starts from its defaults and

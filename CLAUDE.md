@@ -26,7 +26,7 @@ log stream --predicate 'subsystem == "au.bradleyford.Sidewheel"' --level info
 ## Two build systems
 
 - `Sidewheel.xcodeproj` builds the app. Its `Sidewheel` folder is synchronised, so every file in it is built; adding one needs no change to `project.pbxproj`. This needs Xcode 26 or later, for the icon.
-- `Sidewheel/AppIcon.icon` is the app icon, a layered Icon Composer document that macOS renders as Liquid Glass; Xcode also makes the flat icon for macOS 14 and 15 from it. `docs/icon.png` is a picture of it for the README.
+- `Sidewheel/AppIcon.icon` is the app icon, a layered Icon Composer document that macOS renders as Liquid Glass; Xcode also makes the flat icon for macOS 14 and 15 from it. `docs/icon.png` is a picture of it for the README. `docs/social-preview.png` is the image for GitHub's Social preview setting, where it's uploaded by hand.
 - `Package.swift` exists only for the tests. It compiles just `ControlPermission.swift`, `HIDPPReport.swift`, `MouseLogic.swift` and `Settings.swift`, which must therefore stay free of AppKit and IOKit (`Settings.swift` has a small `CGEventFlags` stand-in for Linux). To make logic testable, put it in one of these or add its file to `sources`.
 
 ## Architecture

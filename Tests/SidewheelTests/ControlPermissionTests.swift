@@ -24,10 +24,19 @@ final class ControlPermissionTests: XCTestCase {
         XCTAssertTrue(permission(28, 0).canBeLimited)
     }
 
-    func testHelpOnlyWhereTheAppMustBeAddedByHand() {
-        XCTAssertNil(permission(26, 5).help)
-        XCTAssertNil(permission(27, 2).help)
-        XCTAssertNotNil(permission(27, 3).help)
-        XCTAssertNotNil(permission(28, 0).help)
+    func testStepsNameThePageToTurnItOnIn() {
+        XCTAssertTrue(permission(26, 5).steps(limited: false).contains { $0.contains("Accessibility") })
+        XCTAssertTrue(permission(27, 2).steps(limited: false).contains { $0.contains("Device Control") })
+    }
+
+    func testStepsWarnAboutChooseAppsOnlyWhereItExists() {
+        XCTAssertFalse(permission(27, 2).steps(limited: false).contains { $0.contains("Choose Apps") })
+        XCTAssertTrue(permission(27, 3).steps(limited: false).contains { $0.contains("Choose Apps") })
+    }
+
+    func testStepsStartByRemovingALimitedPermission() {
+        let steps = permission(27, 3).steps(limited: true)
+        XCTAssertEqual(steps.count, permission(27, 3).steps(limited: false).count + 1)
+        XCTAssertTrue(steps[1].contains("−"))
     }
 }
