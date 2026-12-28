@@ -6,6 +6,7 @@ import SwiftUI
 
 /// A page of the Settings window
 enum SettingsPage: Hashable {
+    case general
     case buttons
     case pointer
     /// An app's own actions, by its bundle ID
@@ -67,6 +68,7 @@ final class SettingsViewController: NSSplitViewController, NSToolbarDelegate {
 
     private func name(of page: SettingsPage) -> String {
         switch page {
+        case .general: return "General"
         case .buttons: return "Buttons"
         case .pointer: return "Pointer & Scrolling"
         case .app(let bundleID): return store.settings.apps.first { $0.bundleID == bundleID }?.name ?? "Buttons"

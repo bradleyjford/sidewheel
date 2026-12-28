@@ -29,7 +29,8 @@ replace the old copy. Your settings are kept.
     Security → Accessibility.
 - If you give the gesture button an action, macOS also asks for Input
   Monitoring (see [Gesture button](#gesture-button)).
-- To start it at login, choose **Launch at Login** from the menu bar icon.
+- To start it at login, choose **Settings…** from the menu bar icon, then turn on
+  **Launch at login** under General.
 - **Pause** in the same menu turns the remapping off until you choose
   **Resume**.
 
@@ -68,6 +69,8 @@ and every 5 minutes.
 ## Settings
 Choose **Settings…** (⌘,) from the menu bar icon.
 
+- **General:** start Sidewheel at login, see its version, and check for updates,
+  which opens the latest release in your browser.
 - **Buttons:** pick an action for the middle, back and forward buttons, each
   direction of the thumb wheel, and the gesture button (click, or hold and
   move up/down/left/right). Actions include swipe back/forward, Mission

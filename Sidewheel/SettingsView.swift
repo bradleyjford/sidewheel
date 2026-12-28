@@ -1,6 +1,7 @@
 // The Settings window.
 
 import Carbon.HIToolbox
+import ServiceManagement
 import SwiftUI
 import UniformTypeIdentifiers
 
@@ -12,6 +13,7 @@ struct SettingsSidebar: View {
 
     var body: some View {
         List(selection: $navigation.page) {
+            Label("General", systemImage: "gearshape").tag(SettingsPage.general)
             Label("Buttons", systemImage: "computermouse").tag(SettingsPage.buttons)
             Label("Pointer & Scrolling", systemImage: "cursorarrow.motionlines").tag(SettingsPage.pointer)
             Section {
@@ -80,6 +82,7 @@ struct SettingsDetail: View {
     var body: some View {
         Group {
             switch navigation.page {
+            case .general: GeneralPage()
             case .buttons: ProfileEditor(bundleID: nil)
             case .pointer: PointerPage()
             case .app(let bundleID): ProfileEditor(bundleID: bundleID)
@@ -87,6 +90,43 @@ struct SettingsDetail: View {
         }
         // Each page starts at its top, and leaving one stops its shortcut recorder
         .id(navigation.page)
+    }
+}
+
+struct GeneralPage: View {
+    @ObservedObject private var loginItem = LoginItem.shared
+
+    private var version: String {
+        Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "Unknown"
+    }
+
+    var body: some View {
+        Form {
+            Section {
+                Toggle(
+                    "Launch at login",
+                    isOn: Binding(get: { loginItem.status == .enabled }, set: { loginItem.set($0) }))
+            } footer: {
+                if loginItem.status == .requiresApproval {
+                    Text("To finish turning this on, allow Sidewheel in System Settings → General → Login Items.")
+                        .font(.caption).foregroundStyle(.secondary)
+                }
+            }
+            Section {
+                LabeledContent("Version", value: version)
+                LabeledContent("Updates") {
+                    Button("Check for Updates…") { NSWorkspace.shared.open(Links.latestRelease) }
+                }
+            } footer: {
+                Text("Opens the latest release on GitHub in your browser.")
+                    .font(.caption).foregroundStyle(.secondary)
+            }
+        }
+        .formStyle(.grouped)
+        .onAppear { loginItem.refresh() }
+        .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
+            loginItem.refresh()
+        }
     }
 }
 

@@ -3,7 +3,6 @@
 import Cocoa
 import IOKit
 import IOKit.hid
-import ServiceManagement
 import SwiftUI
 
 @MainActor
@@ -21,7 +20,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         keyEquivalent: "")
     let settingsItem = NSMenuItem(title: "Settings…", action: #selector(openSettings), keyEquivalent: ",")
     let toggleItem = NSMenuItem(title: "Pause", action: #selector(toggle), keyEquivalent: "")
-    let loginItem = NSMenuItem(title: "Launch at Login", action: #selector(toggleLogin), keyEquivalent: "")
     var batteryTimer: Timer?
     var batteryRefreshing = false
     var userPaused = false
@@ -56,8 +54,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         menu.addItem(settingsItem)
         toggleItem.target = self
         menu.addItem(toggleItem)
-        loginItem.target = self
-        menu.addItem(loginItem)
         menu.addItem(.separator())
         let aboutItem = NSMenuItem(title: "About Sidewheel", action: #selector(showAbout), keyEquivalent: "")
         aboutItem.target = self
@@ -97,7 +93,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             }
         }
 
-        updateLoginItem()
         startTap()
         startWatching()
         if let problem = store.loadProblem {
@@ -342,33 +337,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         }
     }
 
-    @objc func toggleLogin() {
-        let service = SMAppService.mainApp
-        do {
-            if service.status == .enabled {
-                try service.unregister()
-            } else {
-                try service.register()
-                if service.status == .requiresApproval {
-                    SMAppService.openSystemSettingsLoginItems()
-                }
-            }
-        } catch {
-            let alert = NSAlert()
-            alert.messageText = "Couldn't change Launch at Login"
-            alert.informativeText = error.localizedDescription
-            NSApp.activate()
-            alert.window.orderFrontRegardless()
-            alert.runModal()
-        }
-        updateLoginItem()
-    }
-
     // MARK: State + UI
-
-    func updateLoginItem() {
-        loginItem.state = (SMAppService.mainApp.status == .enabled) ? .on : .off
-    }
 
     func applyState() {
         engine.setState(connected: mouseConnected, paused: userPaused)
